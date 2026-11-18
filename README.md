@@ -11,50 +11,142 @@ backend/            FastAPI (Python)
   app/vision/       ตรวจภาพสลิป L1–L5                 → คน C
   app/verify/       ตรวจธุรกรรม L6–L7 + Fraud Score    → คน D
   app/api/          API สรุปยอดสำหรับหลังบ้าน          → คน D
+  scripts/          สคริปต์วัดผล (eval_vision.py)
 frontend/           Next.js หลังบ้าน + LIFF             → คน E
 ```
 
-## รัน
+---
 
-ต้องมี Docker Desktop (Compose 2.24 ขึ้นไป) และเปิดค้างไว้
+# เริ่มจากเครื่องเปล่า
+
+ทำตามลำดับ 1 → 9 ได้ทั้งบน Windows และ macOS ไม่ต้องลง Python / Node เอง ทุกอย่างรันใน Docker
+
+## 1. ติดตั้งโปรแกรม
+
+| โปรแกรม | ใช้ทำอะไร | หมายเหตุ |
+|---|---|---|
+| [GitHub Desktop](https://desktop.github.com) (หรือ git) | ดึงโค้ด | |
+| [Docker Desktop](https://www.docker.com/products/docker-desktop) | รันระบบทั้งหมด | Windows: ตอนติดตั้งติ๊ก **Use WSL 2** แล้ว restart เครื่อง · macOS: เลือกตามชิป (Apple / Intel) |
+
+เปิด Docker Desktop แล้วรอจนมุมซ้ายล่างขึ้น **Engine running** (สีเขียว)
+ถ้าขึ้นว่า WSL ไม่พร้อม: คลิกขวาปุ่ม Start → Terminal (Admin) → `wsl --install` → restart
+
+## 2. ดึงโค้ด
+
+GitHub Desktop: **File → Clone repository → URL** ใส่ `https://github.com/realwee/ProjectCP463` → Clone
+หรือ terminal:
+
+```bash
+git clone https://github.com/realwee/ProjectCP463.git
+cd ProjectCP463
+```
+
+เปิด terminal ที่โฟลเดอร์ repo: GitHub Desktop → **Repository → Open in Command Prompt** (macOS: Open in Terminal)
+
+## 3. รันระบบ
 
 ```bash
 docker compose up --build
 ```
 
-- API: http://localhost:8000/docs
-- หลังบ้าน: http://localhost:3000
-- หยุด: `Ctrl+C` แล้ว `docker compose down` (ข้อมูลใน DB ยังอยู่ ถ้าอยากล้าง DB ใช้ `docker compose down -v`)
+- ครั้งแรกใช้เวลา 5–15 นาที (โหลด Postgres, Redis, Python, Node, Tesseract)
+- พร้อมเมื่อเห็น `api-1 | ... Application startup complete.` และ `frontend-1 | ... Ready`
+- ไม่ต้องมีไฟล์ `.env` ก็รันได้ (ใช้ค่า default สำหรับเครื่อง dev)
 
-ไม่ต้องมีไฟล์ `.env` ก็รันได้ ถ้าจะใส่ LINE token / Slip API key หรือเปลี่ยน port ให้สร้าง `.env` ก่อน (ห้าม commit):
+## 4. เช็กว่าใช้ได้
 
-```bash
-cp .env.example .env        # Windows (cmd): copy .env.example .env
-```
-
-แก้โค้ดใน `backend/` หรือ `frontend/` แล้ว reload เองอัตโนมัติ ไม่ต้อง build ใหม่
-ต้อง build ใหม่ (`docker compose up --build`) เมื่อแก้ `requirements.txt` หรือ `package.json`
-ถ้าแก้ `package.json` แล้วยังหา package ไม่เจอ ใช้ `docker compose up --build -V`
-
-### รันไม่ขึ้น
-
-| อาการ | แก้ |
+| เปิด | ต้องเห็น |
 |---|---|
-| `port is already allocated` / `5432` ชน | เครื่องมี Postgres อยู่แล้ว ใส่ `POSTGRES_PORT=5433` ใน `.env` (ทำนองเดียวกัน `API_PORT`, `FRONTEND_PORT`) |
-| `env_file ... must be a string` / `required` ไม่รู้จัก | Docker Compose เก่าเกิน อัปเดต Docker Desktop |
-| `Cannot connect to the Docker daemon` | ยังไม่ได้เปิด Docker Desktop |
-| แก้โค้ดแล้วไม่ reload | ดู log ว่ามี error ไหม ถ้าไม่มี ลอง `docker compose restart api` |
-| หน้าเว็บขึ้น "ยังเชื่อมต่อ API ไม่ได้" | เปิด http://localhost:8000/healthz ดูว่า API ขึ้นไหม แล้วดู `docker compose logs api` |
+| http://localhost:8000/healthz | `{"status":"ok"}` |
+| http://localhost:3000 | หัวข้อ SlipGuard + "ยอดวันนี้ ... บาท" |
+| http://localhost:8000/docs | หน้ารายการ API |
 
-## รันเทสต์ backend
+## 5. รันเทสต์
 
-ใน docker (ไม่ต้องลง Python เอง):
+เปิด terminal อีกหน้าต่าง (ระบบยังรันอยู่ก็ได้):
 
 ```bash
 docker compose run --rm api pytest -q
 ```
 
-หรือบนเครื่อง:
+ต้องผ่านทั้งหมด (`... passed`) ถ้ารัน pytest นอก docker เทสต์ที่ต้องใช้ Tesseract จะขึ้น `skipped` เป็นเรื่องปกติ
+
+## 6. ตั้งค่า `.env` (LINE / Slip API)
+
+ข้อ 1–5 ไม่ต้องใช้ ข้อ 7 ขึ้นไปต้องใช้
+
+```bash
+cp .env.example .env        # Windows (cmd): copy .env.example .env
+```
+
+แล้วเปิด `.env` ใส่ค่า (ขอค่าจริงจากเพื่อนในทีมทางแชตส่วนตัว **ห้าม commit `.env`**):
+
+| ตัวแปร | ได้จากไหน |
+|---|---|
+| `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN` | ⏳ แพรวเขียน: LINE Developers Console → channel ทดสอบ |
+| `SLIP_API_URL`, `SLIP_API_KEY` | ⏳ วีเขียน: บริการตรวจสลิปที่ทีมใช้ |
+| `POSTGRES_PORT`, `API_PORT`, `FRONTEND_PORT` | ไม่ต้องใส่ ยกเว้น port ชน (ดู "รันไม่ขึ้น") |
+
+แก้ `.env` แล้วต้อง `docker compose up -d` ใหม่
+
+## 7. เชื่อม LINE OA ทดสอบ
+
+> ⏳ **แพรวเขียน:** เปิด URL สาธารณะให้ webhook (เช่น ngrok / cloudflared) → ตั้ง Webhook URL เป็น `https://<url>/webhooks/line` → กด Verify → เพิ่มเพื่อน OA ทดสอบ → ส่งรูปสลิป → ต้องได้การ์ด ✅ / ⚠️ / ❌ กลับมา
+
+## 8. วัดผลอ่าน QR / OCR (L2, L3)
+
+ต้องมีชุดสลิปของทีม (อยู่ใน drive ทีม **ไม่อยู่ใน git** เพราะเป็นสลิปของคนจริง):
+
+```
+<โฟลเดอร์ชุดข้อมูล>/
+  labels.csv
+  images/
+    kbank_001.jpg
+    ...
+```
+
+รูปแบบ `labels.csv` ดูหัวไฟล์ `backend/scripts/eval_vision.py`
+
+```bash
+# ระหว่างพัฒนา: ดูผลบน val (ค่าเริ่มต้น)
+docker compose run --rm -v "<โฟลเดอร์ชุดข้อมูล>:/data" api python scripts/eval_vision.py --labels /data/labels.csv --images /data/images
+
+# ครั้งสุดท้ายสำหรับรายงาน: test (ต้องใส่ --final)
+docker compose run --rm -v "<โฟลเดอร์ชุดข้อมูล>:/data" api python scripts/eval_vision.py --labels /data/labels.csv --images /data/images --split test --final
+```
+
+- Windows ตัวอย่าง path: `-v "G:\My Drive\SlipGuard\dataset:/data"`
+- ผลอยู่ที่ `backend/eval_out/summary.md` (ตารางแยกธนาคาร + เวลาต่อรูป) และ `per_image.csv` (รายรูป)
+- `eval_out/` อยู่ใน `.gitignore` แล้ว **ห้าม commit** เพราะมีเลขอ้างอิงและยอดเงินของคนจริง
+- กัน leakage: ปรับกฎ OCR โดยดูแค่ train / val ใช้ `--split test --final` ครั้งเดียวตอนทำรายงาน
+
+## 9. เทรน model L5 (จับร่องรอยตัดต่อ)
+
+> ⏳ **ชิชาเขียน:** คำสั่งเทรน, ไฟล์ config, seed ที่ใช้, เวลาเทรนโดยประมาณ, ผลที่ควรได้ (ให้รันซ้ำแล้วได้ตัวเลขใกล้เดิม)
+
+---
+
+## ใช้งานประจำวัน
+
+- เปิดระบบแบบเบื้องหลัง: `docker compose up -d` · ดู log: `docker compose logs -f api`
+- หยุด: `Ctrl+C` แล้ว `docker compose down` (ข้อมูลใน DB ยังอยู่ ถ้าอยากล้าง DB ใช้ `docker compose down -v`)
+- แก้โค้ดใน `backend/` หรือ `frontend/` แล้ว reload เองอัตโนมัติ ไม่ต้อง build ใหม่
+- ต้อง build ใหม่ (`docker compose up --build`) เมื่อแก้ `requirements.txt`, `Dockerfile` หรือ `package.json`
+- ถ้าแก้ `package.json` แล้วยังหา package ไม่เจอ ใช้ `docker compose up --build -V`
+
+## รันไม่ขึ้น
+
+| อาการ | แก้ |
+|---|---|
+| `port is already allocated` / `5432` ชน | เครื่องมี Postgres อยู่แล้ว ใส่ `POSTGRES_PORT=5433` ใน `.env` (ทำนองเดียวกัน `API_PORT`, `FRONTEND_PORT`) |
+| `env_file ... must be a string` / `required` ไม่รู้จัก | Docker Compose เก่าเกิน อัปเดต Docker Desktop |
+| `Cannot connect to the Docker daemon` / `error during connect` | ยังไม่ได้เปิด Docker Desktop หรือยังไม่ขึ้น Engine running |
+| build เสร็จแล้วขึ้น `context canceled` / เปิดลิงก์ไม่ได้ | container สร้างแล้วแต่ยังไม่ start (เจอบ่อยครั้งแรก) รัน `docker compose up -d` แล้วเช็กด้วย `docker compose ps -a` |
+| แก้โค้ดแล้วไม่ reload | ดู log ว่ามี error ไหม ถ้าไม่มี ลอง `docker compose restart api` |
+| หน้าเว็บขึ้น "ยังเชื่อมต่อ API ไม่ได้" | เปิด http://localhost:8000/healthz ดูว่า API ขึ้นไหม แล้วดู `docker compose logs api` |
+| `OCR ใช้งานไม่ได้` ตอนรัน eval | รันนอก docker แต่เครื่องไม่มี Tesseract ภาษาไทย → รันผ่าน `docker compose run` ตามข้อ 8 |
+
+## รันเทสต์ backend นอก docker (ไม่บังคับ)
 
 ```bash
 cd backend
