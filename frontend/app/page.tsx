@@ -1,28 +1,101 @@
-// หน้าแรกของหลังบ้าน (คน E)
-// TODO คน E: เลือกโหมด รายวัน/รายเดือน/รายปี/กำหนดช่วงเอง, กราฟ, คิวรอตรวจ, ตั้งค่า, LIFF
+// หน้าสรุปยอดของแม่ค้า (แอ๊น) ใช้ทั้งหลังบ้านและใน LIFF
+// TODO แอ๊น: กราฟจริง, เลือกช่วงวันเอง (custom), คิวรอตรวจ, เชื่อม LIFF SDK
+
+import Link from "next/link";
 
 const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
-async function getSummary() {
+const MODES = [
+  { key: "daily", label: "วันนี้" },
+  { key: "monthly", label: "เดือนนี้" },
+  { key: "yearly", label: "ปีนี้" },
+] as const;
+
+type Mode = (typeof MODES)[number]["key"];
+
+type Summary = {
+  mode: string;
+  start: string;
+  end: string;
+  total_amount: string;
+  slip_count: number;
+  status_counts: { passed: number; suspicious: number; failed: number };
+  series: { label: string; amount: string; slip_count: number }[];
+};
+
+async function getSummary(mode: Mode): Promise<Summary | null> {
   try {
-    const res = await fetch(`${API}/api/v1/reports/summary?mode=daily`, { cache: "no-store" });
+    const res = await fetch(`${API}/api/v1/reports/summary?mode=${mode}`, { cache: "no-store" });
     return res.ok ? res.json() : null;
   } catch {
     return null;
   }
 }
 
-export default async function Home() {
-  const s = await getSummary();
+const baht = (v: string) =>
+  Number(v).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export default async function Home({ searchParams }: { searchParams: { mode?: string } }) {
+  const mode: Mode = MODES.some((m) => m.key === searchParams.mode)
+    ? (searchParams.mode as Mode)
+    : "daily";
+  const s = await getSummary(mode);
+  const max = s ? Math.max(1, ...s.series.map((b) => Number(b.amount))) : 1;
+
   return (
-    <main>
+    <main style={{ maxWidth: 480 }}>
       <h1>SlipGuard</h1>
-      {s ? (
-        <p>
-          ยอดวันนี้ {s.total_amount} บาท จาก {s.slip_count} สลิป
-        </p>
-      ) : (
+
+      <nav style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+        {MODES.map((m) => (
+          <Link
+            key={m.key}
+            href={`/?mode=${m.key}`}
+            style={{
+              padding: "6px 14px",
+              borderRadius: 16,
+              textDecoration: "none",
+              background: m.key === mode ? "#06c755" : "#eee",
+              color: m.key === mode ? "#fff" : "#333",
+            }}
+          >
+            {m.label}
+          </Link>
+        ))}
+      </nav>
+
+      {!s ? (
         <p>ยังเชื่อมต่อ API ไม่ได้</p>
+      ) : (
+        <>
+          <p style={{ fontSize: 32, fontWeight: 700, margin: "0 0 4px" }}>฿{baht(s.total_amount)}</p>
+          <p style={{ margin: "0 0 16px", color: "#666" }}>
+            จาก {s.slip_count} สลิปที่ผ่าน ({s.start === s.end ? s.start : `${s.start} ถึง ${s.end}`})
+          </p>
+
+          <ul style={{ listStyle: "none", padding: 0, display: "flex", gap: 16 }}>
+            <li>✅ ผ่าน {s.status_counts.passed}</li>
+            <li>⚠️ รอตรวจ {s.status_counts.suspicious}</li>
+            <li>❌ ไม่ผ่าน {s.status_counts.failed}</li>
+          </ul>
+
+          {/* กราฟแท่งแบบง่าย ใช้ไปก่อนจนกว่าจะเลือกไลบรารีกราฟ */}
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 2, height: 120, marginTop: 16 }}>
+            {s.series.map((b) => (
+              <div
+                key={b.label}
+                title={`${b.label}: ฿${baht(b.amount)} (${b.slip_count} สลิป)`}
+                style={{
+                  flex: 1,
+                  height: `${(Number(b.amount) / max) * 100}%`,
+                  minHeight: 1,
+                  background: "#06c755",
+                  borderRadius: 2,
+                }}
+              />
+            ))}
+          </div>
+        </>
       )}
     </main>
   );
