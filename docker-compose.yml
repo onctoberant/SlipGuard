@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: slipguard
+      POSTGRES_PASSWORD: slipguard
+      POSTGRES_DB: slipguard
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+
+  api:
+    build: ./backend
+    env_file: .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+    depends_on: [postgres, redis]
+
+  frontend:
+    build: ./frontend
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: http://api:8000
+    ports:
+      - "3000:3000"
+    depends_on: [api]

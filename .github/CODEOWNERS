@@ -1,0 +1,7 @@
+# เปลี่ยน @member-a ... @member-e เป็น GitHub username จริง
+*                       @member-a
+/backend/app/line/      @member-b
+/backend/app/vision/    @member-c
+/backend/app/verify/    @member-d
+/backend/app/api/       @member-d
+/frontend/              @member-e
