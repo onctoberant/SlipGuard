@@ -9,7 +9,7 @@
     python scripts/eval_vision.py --labels eval_out/sample_dataset/labels.csv --images eval_out/sample_dataset/images
 
 สิ่งที่ได้ต่อธนาคาร: สลิปจริงจำลอง N ใบ (หลายรูปแบบวันที่/คำว่ายอดเงิน, บางใบไม่มี QR, บางใบ JPEG แย่)
-+ สลิปปลอม 2 แบบจากบางใบ: qr_edit (แก้เลขใน QR) และ amount_edit (แก้ยอดบนรูป QR ยังเดิม)
++ สลิปปลอม 2 แบบจากบางใบ: edit_qr (แก้เลขใน QR) และ edit_amount (แก้ยอดบนรูป QR ยังเดิม)
 split แบ่งตามใบต้นฉบับ (สลิปปลอมอยู่ split เดียวกับใบที่มันลอกมา) เหมือนที่ชุดจริงต้องทำ
 """
 
@@ -140,13 +140,13 @@ def make(out: Path, per_bank: int, seed: int) -> int:
             if has_qr and i % 2 == 0:  # บางใบมีสลิปปลอม 2 แบบ
                 bad = ref[:-1] + ("0" if ref[-1] != "0" else "1")
                 tampered = payload.replace(ref, bad)  # แก้เลขใน QR แต่ไม่คำนวณ CRC ใหม่
-                fake = f"{bank.name.lower()}_{i:03d}_qr_edit.jpg"
+                fake = f"{bank.name.lower()}_{i:03d}_edit_qr.jpg"
                 save_jpeg(render(bank, to_bank, amount, when, sender, receiver, tampered, font), images / fake, 85)
-                rows.append([fake, *label, "1", "qr_edit", name])
+                rows.append([fake, *label, "1", "edit_qr", name])
 
-                fake = f"{bank.name.lower()}_{i:03d}_amount_edit.jpg"
+                fake = f"{bank.name.lower()}_{i:03d}_edit_amount.jpg"
                 save_jpeg(render(bank, to_bank, amount * 10, when, sender, receiver, payload, font), images / fake, 85)
-                rows.append([fake, *label, "1", "amount_edit", name])
+                rows.append([fake, *label, "1", "edit_amount", name])
 
     with open(out / "labels.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
