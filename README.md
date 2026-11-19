@@ -6,13 +6,18 @@
 
 ```
 backend/            FastAPI (Python)
-  app/core/         ค่าตั้งค่า + type ที่ใช้ร่วมกัน   → คน A
-  app/line/         LINE webhook, ตอบข้อความ          → คน B
-  app/vision/       ตรวจภาพสลิป L1–L5                 → คน C
-  app/verify/       ตรวจธุรกรรม L6–L7 + Fraud Score    → คน D
-  app/api/          API สรุปยอดสำหรับหลังบ้าน          → คน D
-  scripts/          สคริปต์วัดผล (eval_vision.py)
-frontend/           Next.js หลังบ้าน + LIFF             → คน E
+  app/core/         ค่าตั้งค่า + type ที่ใช้ร่วมกัน (contracts.py)  → วีดูแล contracts
+  app/line/         LINE webhook, ตอบข้อความ                    → แพรว (muppygogo)
+  app/vision/       อ่านสลิป L1 precheck · L2 qr · L3 ocr         → บีม (Saruchawiri)
+                    pipeline.py = run_pipeline() รวม L1–L5
+                    L5 tamper (ร่องรอยตัดต่อ)                    → ชิชา
+  app/verify/       ตัดสิน L6 ธนาคาร · L7 ซ้ำ/บัญชี/สลิปเก่า · DB  → วี (realwee)
+  app/api/          API สรุปยอด                                → แอ๊น (onctoberant)
+  scripts/          วัดผล L1–L3 (eval_vision.py) + ชุดสลิปจำลอง  → บีม
+ml/l5/              โค้ดเทรน model L5                          → ชิชา
+datasets/           README + ตัวอย่าง labels (ข้อมูลจริงอยู่ drive ทีม) → ชิชา
+docs/               design.md (ภาพรวม) + design/<ส่วน>.md ของแต่ละคน
+frontend/           Next.js หน้าสรุปยอด                         → แอ๊น
 ```
 
 ---
@@ -84,10 +89,24 @@ cp .env.example .env        # Windows (cmd): copy .env.example .env
 | ตัวแปร | ได้จากไหน |
 |---|---|
 | `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN` | ⏳ แพรวเขียน: LINE Developers Console → channel ทดสอบ |
-| `SLIP_API_URL`, `SLIP_API_KEY` | ⏳ วีเขียน: บริการตรวจสลิปที่ทีมใช้ |
+| `SLIP_API_URL`, `SLIP_API_KEY` | API ตรวจสลิป (L6): `SLIP_API_URL=https://api.easyslip.com/v2/verify/bank`, `SLIP_API_KEY=<key>` · **ไม่ใส่ = ระบบไม่ให้ ✅ เลย (สูงสุด ⚠️)** |
+| `SHOP_ID`, `SHOP_NAME` | ร้านทดสอบ (`SHOP_ID=shop-1`) |
+| `SHOP_LINE_DESTINATION` | bot user ID ของ OA (ขึ้นต้น `U` ยาว 33 ตัว) ใช้หาร้านจาก webhook |
+| `SHOP_RECEIVER_ACCOUNT`, `SHOP_PROMPTPAY_ID` | บัญชี/พร้อมเพย์รับเงินตอน demo (ใช้เช็กว่าโอนเข้าบัญชีร้านจริง) |
+| `SHOP_MERCHANT_USER_ID` | LINE userId ของแม่ค้า (รับแจ้งเตือนสลิป ⚠️/❌) |
 | `POSTGRES_PORT`, `API_PORT`, `FRONTEND_PORT` | ไม่ต้องใส่ ยกเว้น port ชน (ดู "รันไม่ขึ้น") |
 
-แก้ `.env` แล้วต้อง `docker compose up -d` ใหม่
+แก้ `.env` แล้วต้องสร้าง container ใหม่ให้อ่านค่าใหม่:
+
+```bash
+docker compose up -d --force-recreate api
+```
+
+ใส่ร้านลงฐานข้อมูล (หลังตั้งค่า `SHOP_*` · รันซ้ำได้ ไม่สร้างแถวซ้ำ):
+
+```bash
+docker compose run --rm api python -m app.verify.seed_shop
+```
 
 ## 7. เชื่อม LINE OA ทดสอบ
 

@@ -78,3 +78,19 @@ def test_blurred_slip_fails():
 def test_l1_never_decides_fake_alone(data):
     """L1 ให้ risk ได้แค่ ⚠️ ห้ามถึงระดับ ❌"""
     assert precheck(data).risk <= MAX_RISK == 40
+
+
+def test_sharp_high_resolution_slip_is_not_called_blurry():
+    """สลิปคมที่ความละเอียดสูง (เช่นแคปจอมือถือ 1440 px) ต้องไม่โดนว่าเบลอ (บีม 19 พ.ย.)
+
+    ก่อนแก้: ขยายสลิปคม 2 เท่า blur_score ตกจาก ~978 เหลือ ~81 → โดนว่าเบลอ
+    หลังแก้: ย่อเป็นด้านสั้น 720 px ก่อนวัด → คะแนนกลับมาสูงกว่า threshold
+    """
+    sharp_big = cv2.resize(make_slip(), None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+    assert blur_score(sharp_big) > BLUR_THRESHOLD
+    assert precheck(to_png(sharp_big)).passed
+
+
+def test_blurred_high_resolution_slip_is_still_caught():
+    big_blurred = cv2.GaussianBlur(cv2.resize(make_slip(), None, fx=2, fy=2), (41, 41), 0)
+    assert not precheck(to_png(big_blurred)).passed

@@ -35,17 +35,17 @@ def test_fakes_share_split_with_source(dataset):
     _, rows = dataset
     by_file = {r["file"]: r for r in rows}
     fakes = [r for r in rows if r["is_fake"] == "1"]
-    assert {r["fake_type"] for r in fakes} == {"qr_edit", "amount_edit"}
+    assert {r["fake_type"] for r in fakes} == {"edit_qr", "edit_amount"}
     for r in fakes:
         assert r["split"] == by_file[r["source_file"]]["split"]  # กัน leakage
 
 
-def test_qr_edit_is_caught_and_amount_edit_is_not(dataset):
+def test_edit_qr_is_caught_and_edit_amount_is_not(dataset):
     out, rows = dataset
     for r in rows:
-        if r["fake_type"] == "qr_edit":
+        if r["fake_type"] == "edit_qr":
             assert read_slip_qr((out / "images" / r["file"]).read_bytes()).status is QRStatus.BAD_CHECKSUM
-        if r["fake_type"] == "amount_edit":
+        if r["fake_type"] == "edit_amount":
             # แก้แค่ยอดบนรูป QR ยังถูกต้อง → L2 ผ่าน (ต้องให้ L5/L6 จับ)
             assert read_slip_qr((out / "images" / r["file"]).read_bytes()).ok
 

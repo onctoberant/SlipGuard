@@ -56,3 +56,27 @@ class Slip(Base):
             sqlite_where=text(ACTIVE),
         ),
     )
+
+
+    
+#branch verify shop เพิ่มตารางร้านค้า Shop เพื่อเก็บข้อมูลร้านที่ใช้ LINE OA ของเราเอง
+class Shop(Base):
+    """ร้านค้า 1 ร้าน = 1 LINE OA 
+
+    -id: รหัสประจำร้านของเรา เช่น shop-1 ใช้เชื่อมกับ slips.shop_id
+    -line_destination: รหัส LINE OA ของร้าน ใช้ระบุว่าข้อความส่งมาจากร้านไหน
+    ไม่ควรใช้เป็น PK เพราะถ้าร้านเปลี่ยน LINE OA รหัสนี้จะเปลี่ยนตาม
+    -secret / token: ไม่เก็บในตารางนี้ แต่เก็บไว้ในไฟล์ .env เท่านั้น
+    """
+
+    __tablename__ = "shops"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(128))
+    line_destination: Mapped[str] = mapped_column(String(64), unique=True) #ID ของ LINE OA ร้านนี้ ใช้หาร้านจาก webhook ห้ามซ้ำ (unique=True) และไม่ใช้เป็น PK
+    merchant_user_id: Mapped[str | None] = mapped_column(String(64))  # LINE userId ของแม่ค้า
+
+    # บัญชีรับเงินของร้าน ใช้เช็กว่าลูกค้าโอนเข้าร้านนี้จริง
+    receiver_name: Mapped[str | None] = mapped_column(String(128)) #ชื่อบัญชีรับเงิน เก็บไว้แสดงผล ไม่ได้ใช้ตัดสิน
+    receiver_account: Mapped[str | None] = mapped_column(String(32))  # เลขบัญชีเต็ม
+    promptpay_id: Mapped[str | None] = mapped_column(String(32))      # ถ้าร้านรับเงินทางพร้อมเพย์ เก็บเบอร์โทรหรือเลขบัตรไว้เทียบ
