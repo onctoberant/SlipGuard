@@ -1,8 +1,8 @@
 """Type ที่ทุกคนใช้ร่วมกัน ทุกส่วนต้องรับ/ส่งข้อมูลตามนี้
 
-แก้ไฟล์นี้ต้องบอกคน A ก่อน เพราะกระทบทุกคน
 """
 
+from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 
@@ -25,15 +25,17 @@ class LayerResult(BaseModel):
 
 
 class SlipData(BaseModel):
-    """ข้อมูลที่อ่านได้จากสลิป (คน C ส่งให้คน D)"""
+    """ข้อมูลที่อ่านได้จากสลิป """
 
     trans_ref: str | None = None
     bank: str | None = None
     amount: Decimal | None = None
+    transferred_at: datetime | None = None  # วันเวลาโอนตามสลิป (L3 OCR) ใช้เช็กสลิปเก่า
+    qr_payload: str | None = None           # ข้อความเต็มใน QR (L2) ใช้ส่งให้ API ตรวจสลิป
 
 
 class CheckResult(BaseModel):
-    """ผลตัดสินสุดท้าย (คน D ส่งให้คน B เอาไปตอบลูกค้า)"""
+    """ผลตัดสินสุดท้าย """
 
     verdict: Verdict
     fraud_score: int = Field(ge=0, le=100)
