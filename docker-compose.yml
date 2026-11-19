@@ -1,3 +1,7 @@
+# รันทั้งระบบ:  docker compose up --build
+# ไม่มีไฟล์ .env ก็รันได้ (ใช้ค่า default สำหรับเครื่อง dev)
+# ถ้าจะใส่ LINE token / Slip API key หรือเปลี่ยน port ให้ copy .env.example เป็น .env แล้วแก้ในนั้น
+
 services:
   postgres:
     image: postgres:16
@@ -6,24 +10,67 @@ services:
       POSTGRES_PASSWORD: slipguard
       POSTGRES_DB: slipguard
     ports:
-      - "5432:5432"
+      # เครื่องที่ลง Postgres ไว้แล้ว port 5432 จะชน → ใส่ POSTGRES_PORT=5433 ใน .env
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U slipguard -d slipguard"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
   redis:
     image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
   api:
     build: ./backend
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # ใน docker ต้องเรียก DB/Redis ด้วยชื่อ service ไม่ใช่ localhost
+      DATABASE_URL: ${DATABASE_URL:-postgresql://slipguard:slipguard@postgres:5432/slipguard}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      # Windows/macOS: ไฟล์ที่แก้ผ่าน volume ไม่ส่งสัญญาณเข้า container → ต้อง poll ถึงจะ reload
+      WATCHFILES_FORCE_POLLING: "true"
     ports:
-      - "8000:8000"
+      - "${API_PORT:-8000}:8000"
     volumes:
       - ./backend:/app
-    depends_on: [postgres, redis]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
 
   frontend:
     build: ./frontend
     environment:
+      # page.tsx เรียก API ฝั่ง server (ใน container) จึงใช้ชื่อ service "api"
       NEXT_PUBLIC_API_BASE_URL: http://api:8000
+      WATCHPACK_POLLING: "true"
     ports:
-      - "3000:3000"
-    depends_on: [api]
+      - "${FRONTEND_PORT:-3000}:3000"
+    volumes:
+      - ./frontend:/app
+      # กันไม่ให้ node_modules/.next จากเครื่อง (Windows) ไปทับของใน container (Linux)
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
