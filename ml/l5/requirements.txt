@@ -1,0 +1,10 @@
+# สำหรับเทรน/ประเมิน L5 เท่านั้น (ไม่ใส่ใน backend/requirements.txt เพราะ torch ใหญ่มาก)
+# backend ใช้แค่ onnxruntime ตอนรันจริง
+torch>=2.4
+torchvision>=0.19
+onnx>=1.16
+onnxruntime>=1.18
+pyyaml>=6.0
+numpy>=1.26
+opencv-python-headless>=4.8
+pydantic>=2.7
