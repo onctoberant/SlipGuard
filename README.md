@@ -95,7 +95,16 @@ cp .env.example .env        # Windows (cmd): copy .env.example .env
 
 ## 8. วัดผลอ่าน QR / OCR (L2, L3)
 
-ต้องมีชุดสลิปของทีม (อยู่ใน drive ทีม **ไม่อยู่ใน git** เพราะเป็นสลิปของคนจริง):
+**ลองก่อนด้วยชุดสลิปจำลอง** (ไม่ต้องมีสลิปจริง ใช้เวลาประมาณ 1 นาที):
+
+```bash
+docker compose run --rm api python scripts/make_sample_dataset.py
+docker compose run --rm api python scripts/eval_vision.py --labels eval_out/sample_dataset/labels.csv --images eval_out/sample_dataset/images
+```
+
+ได้ตารางผลใน `backend/eval_out/summary.md` · ⚠️ **ตัวเลขจากชุดจำลองห้ามใส่รายงาน** สลิปจำลองสะอาดกว่าของจริงมาก ใช้แค่เช็กว่าระบบทำงานครบวง
+
+**วัดจริง** ต้องมีชุดสลิปของทีม (อยู่ใน drive ทีม **ไม่อยู่ใน git** เพราะเป็นสลิปของคนจริง):
 
 ```
 <โฟลเดอร์ชุดข้อมูล>/
@@ -144,6 +153,7 @@ docker compose run --rm -v "<โฟลเดอร์ชุดข้อมูล
 | build เสร็จแล้วขึ้น `context canceled` / เปิดลิงก์ไม่ได้ | container สร้างแล้วแต่ยังไม่ start (เจอบ่อยครั้งแรก) รัน `docker compose up -d` แล้วเช็กด้วย `docker compose ps -a` |
 | แก้โค้ดแล้วไม่ reload | ดู log ว่ามี error ไหม ถ้าไม่มี ลอง `docker compose restart api` |
 | หน้าเว็บขึ้น "ยังเชื่อมต่อ API ไม่ได้" | เปิด http://localhost:8000/healthz ดูว่า API ขึ้นไหม แล้วดู `docker compose logs api` |
+| clone แล้วขึ้น `Repository not found` | repo เป็น private Git ไม่รู้ว่าเป็นบัญชีไหน → `git clone https://<username>@github.com/realwee/ProjectCP463.git` หรือลบ `git:https://github.com` ใน Windows Credential Manager แล้วลองใหม่ |
 | `OCR ใช้งานไม่ได้` ตอนรัน eval | รันนอก docker แต่เครื่องไม่มี Tesseract ภาษาไทย → รันผ่าน `docker compose run` ตามข้อ 8 |
 
 ## รันเทสต์ backend นอก docker (ไม่บังคับ)
