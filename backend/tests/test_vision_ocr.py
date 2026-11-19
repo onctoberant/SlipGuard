@@ -148,6 +148,7 @@ def test_check_ocr_fills_slip_data():
     layer, data = check_ocr(to_jpeg(render_slip(KBANK_LINES)))
     assert layer.passed and layer.risk == 0
     assert data.amount == Decimal("1250.00") and data.bank == "KBANK"
+    assert data.transferred_at == datetime(2026, 11, 18, 14, 32)  # ส่งต่อให้ L7 สลิปเก่า
 
 
 @needs_tesseract

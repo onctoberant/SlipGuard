@@ -161,7 +161,9 @@ def test_accepts_numpy_array():
 
 
 def test_check_qr_ok_fills_slip_data():
-    layer, data = check_qr(to_bytes(qr_image(build_slip_payload(TRANS_REF, bank_code="014"))))
+    payload = build_slip_payload(TRANS_REF, bank_code="014")
+    layer, data = check_qr(to_bytes(qr_image(payload)))
+    assert data.qr_payload == payload  # ส่งต่อให้ L6 (API ตรวจสลิป)
     assert layer.layer == "L2_qr"
     assert layer.passed and layer.risk == 0
     assert data.trans_ref == TRANS_REF

@@ -79,7 +79,8 @@ def test_end_to_end_on_synthetic_set(tmp_path):
 
     summary = (out / "summary.md").read_text(encoding="utf-8")
     assert "| KBANK | 3 | 2/2 = 100%" in summary          # 2 รูปเปิดได้ + 1 รูปหาย
-    assert "| SCB | 1 | 0/1 = 0%" in summary              # ไม่มี QR
+    assert "| SCB | 1 | 1/1 = 100%" in summary            # L1 ผ่าน (QR ไม่มีก็ยังผ่าน L1)
+    assert "L1 เช็กรูป" in summary                       # มีเวลาของ L1 ในตารางเวลา
     assert "| edit_qr | 1 |" in summary
 
     with open(out / "per_image.csv", encoding="utf-8-sig") as f:
@@ -90,4 +91,5 @@ def test_end_to_end_on_synthetic_set(tmp_path):
     assert rows["s1.jpg"]["ok_qr_found"] == "0" and rows["s1.jpg"]["ok_ocr_amount"] == "1"
     assert rows["s1.jpg"]["ok_ocr_bank"] == "1"
     assert rows["k1_qr.jpg"]["qr_status"] == "bad_checksum"
+    assert rows["k1.jpg"]["ok_l1_pass"] == "1" and float(rows["k1.jpg"]["l1_ms"]) > 0
     assert rows["gone.jpg"]["error"] == "ไม่พบไฟล์"

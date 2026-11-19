@@ -16,22 +16,19 @@
 - `check_qr(image)` → (LayerResult, SlipData) ตาม contracts.py ใช้ใน pipeline
 - `read_slip_qr(image)` → QRResult รายละเอียดเต็ม (ไม่ throw)
 
-ยังไม่ได้ต่อเข้า pipeline.py เพื่อไม่ให้ชนกับงาน precheck ของชิชา
-ต่อหลังจาก PR นั้น merge แล้ว
+pipeline.py เรียก check_qr() ต่อจาก L1 (precheck) — เปิดรูปด้วย load_image ตัวเดียวกับ L1
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Union
 
 import cv2
 import numpy as np
 
 from app.core.contracts import LayerResult, SlipData
-
-ImageInput = Union[bytes, bytearray, memoryview, np.ndarray]
+from app.vision.precheck import ImageInput, load_image
 
 SLIP_API_ID = "000001"
 
@@ -170,16 +167,6 @@ def parse_slip_payload(text: str) -> SlipQR:
 # ---------------------------------------------------------------- decoding
 
 
-def load_image(image: ImageInput) -> np.ndarray | None:
-    """รับ bytes (jpg/png จาก LINE) หรือ ndarray คืนรูป BGR/gray หรือ None ถ้าเปิดไม่ได้"""
-    if isinstance(image, np.ndarray):
-        return image if image.size else None
-    buf = np.frombuffer(bytes(image), dtype=np.uint8)
-    if buf.size == 0:
-        return None
-    return cv2.imdecode(buf, cv2.IMREAD_COLOR)
-
-
 def _variants(img: np.ndarray):
     """ลองหลายแบบ เพราะสลิปจริงมักถูกบีบอัด/ย่อ/มีพื้นหลังสี"""
     gray = img if img.ndim == 2 else cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
@@ -266,7 +253,7 @@ def to_contract(result: QRResult) -> tuple[LayerResult, SlipData]:
     if not result.slip:
         return layer, SlipData()
     bank = result.slip.sending_bank or result.slip.sending_bank_code
-    return layer, SlipData(trans_ref=result.slip.trans_ref, bank=bank)
+    return layer, SlipData(trans_ref=result.slip.trans_ref, bank=bank, qr_payload=result.slip.raw)
 
 
 def check_qr(image: ImageInput) -> tuple[LayerResult, SlipData]:

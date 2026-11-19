@@ -9,7 +9,8 @@
 กฎ: L1 ห้ามตัดสินว่า "ปลอม" เอง risk สูงสุดแค่ MAX_RISK (= ⚠️)
 เพราะยังไม่ได้ทดสอบกับสลิปจริงจำนวนมาก ผลแค่บอกว่าให้ลูกค้าส่งรูปใหม่ / ให้แม่ค้าดูเอง
 
-ค่า threshold ด้านล่างเป็นค่าตั้งต้น ต้องปรับอีกครั้งเมื่อมีสลิปจริงพอ
+ค่า threshold ด้านล่างเป็นค่าตั้งต้น ปรับได้ด้วยชุด train/val เท่านั้น (ห้ามดู test)
+ดูผล L1 กับสลิปจริงได้จาก eval_vision.py คอลัมน์ "L1 ผ่าน" + l1_reason ใน per_image.csv
 """
 
 from __future__ import annotations
@@ -32,8 +33,13 @@ MAX_RISK = 40
 # สลิปจากแอปปกติกว้าง 700px ขึ้นไป ต่ำกว่า 300px ตัวหนังสือแทบอ่านไม่ออก
 MIN_SIDE_PX = 300
 
-# variance ของ Laplacian ต่ำกว่านี้ถือว่าเบลอ
+# variance ของ Laplacian ต่ำกว่านี้ถือว่าเบลอ (วัดหลังย่อรูปให้ด้านสั้น = BLUR_SIDE_PX)
 BLUR_THRESHOLD = 100.0
+
+# ย่อรูปให้ด้านสั้นเหลือเท่านี้ก่อนวัดความคม (บีม 19 พ.ย.)
+# เหตุผล: ค่า Laplacian ขึ้นกับความละเอียดรูป สลิปคมใบเดียวกันที่ขยาย 2 เท่า คะแนนตกจาก 978 เหลือ 81
+# (โดนว่าเบลอทั้งที่ไม่เบลอ) พอย่อเป็นขนาดเดียวกันก่อนวัด ได้ 615 ส่วนรูปที่เบลอจริงยังได้ต่ำกว่า 100
+BLUR_SIDE_PX = 720
 
 
 def load_image(image: ImageInput) -> np.ndarray | None:
@@ -57,8 +63,15 @@ def blur_score(img: np.ndarray) -> float:
 
     Laplacian หาขอบในรูป รูปคมมีขอบชัดเยอะ ค่าจะกระจายมาก (variance สูง)
     รูปเบลอขอบจาง ค่าจะใกล้ ๆ กันหมด (variance ต่ำ)
+
+    ย่อรูปใหญ่ให้ด้านสั้น = BLUR_SIDE_PX ก่อน เพื่อให้รูปทุกความละเอียดวัดด้วยมาตรฐานเดียวกัน
+    (รูปที่เล็กกว่านั้นไม่ขยาย เพราะการขยายทำให้ภาพนุ่มลงเอง)
     """
     gray = img if img.ndim == 2 else cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    scale = BLUR_SIDE_PX / min(gray.shape[:2])
+    if scale < 1:
+        # INTER_AREA = วิธีย่อที่เฉลี่ยพิกเซล ไม่สร้างขอบปลอมขึ้นมา
+        gray = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
 
