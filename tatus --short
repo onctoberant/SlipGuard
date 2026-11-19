@@ -1,0 +1,104 @@
+warning: in the working copy of 'backend/app/api/reports.py', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/backend/app/api/reports.py b/backend/app/api/reports.py[m
+[1mindex 22e73c5..a307edc 100644[m
+[1m--- a/backend/app/api/reports.py[m
+[1m+++ b/backend/app/api/reports.py[m
+[36m@@ -1,25 +1,82 @@[m
+[31m-"""API สรุปรายรับสำหรับหลังบ้าน (คน D)[m
+[32m+[m[32m"""API สรุปรายรับสำหรับหน้าเว็บของแม่ค้า (แอ๊น)[m
+ [m
+[31m-TODO คน D:[m
+[31m-- ดึงยอดจริงจาก DB แยกร้าน[m
+[31m-- โหมด daily / monthly / yearly / custom[m
+[31m-- แยกตามธนาคาร, export CSV/Excel[m
+[32m+[m[32mGET /api/v1/reports/summary[m
+[32m+[m[32m    ?mode=daily                       ยอดวันนี้ (แยกรายชั่วโมง)[m
+[32m+[m[32m    ?mode=monthly                     ยอดเดือนนี้ (แยกรายวัน)[m
+[32m+[m[32m    ?mode=yearly                      ยอดปีนี้ (แยกรายเดือน)[m
+[32m+[m[32m    ?mode=custom&start=...&end=...    ช่วงที่เลือก (แยกรายวัน, ไม่เกิน 366 วัน)[m
+[32m+[m[32m    &date=YYYY-MM-DD                  ดูวัน/เดือน/ปีอื่น (ค่าเริ่มต้น = วันนี้ตามเวลาไทย)[m
+[32m+[m[32m    &shop_id=shop-1                   ร้านไหน (ค่าเริ่มต้น = SHOP_ID ใน .env)[m
+[32m+[m
+[32m+[m[32mแหล่งข้อมูล: ตาราง slips ในฐานข้อมูล[m
+[32m+[m[32mถ้าอยากดูหน้าเว็บด้วยข้อมูลตัวอย่าง ตั้ง REPORTS_SOURCE=sample ใน .env[m
+[32m+[m
+[32m+[m[32mข้อจำกัด: ยังไม่มีระบบล็อกอิน ใครเปิด URL นี้ได้ก็เห็นยอดร้าน ใช้แค่ในเครื่อง/ตอน demo[m
+ """[m
+ [m
+[31m-from typing import Literal[m
+[32m+[m[32mimport os[m
+[32m+[m[32mfrom collections.abc import Callable[m
+[32m+[m[32mfrom datetime import date, datetime[m
+[32m+[m[32mfrom functools import lru_cache[m
+ [m
+[31m-from fastapi import APIRouter[m
+[32m+[m[32mfrom fastapi import APIRouter, Depends, HTTPException, Query[m
+[32m+[m[32mfrom sqlalchemy import Engine[m
+[32m+[m[32mfrom sqlalchemy.exc import SQLAlchemyError[m
+[32m+[m[32mfrom sqlalchemy.orm import Session[m
+[32m+[m
+[32m+[m[32mfrom app.api.sample_data import sample_slips[m
+[32m+[m[32mfrom app.api.store import load_slips[m
+[32m+[m[32mfrom app.api.summary import BKK, Mode, SlipRecord, build_summary, period_range[m
+[32m+[m[32mfrom app.verify.db import get_engine[m
+ [m
+ router = APIRouter(prefix="/api/v1/reports", tags=["reports"])[m
+ [m
+[32m+[m[32m# แหล่งข้อมูล = ฟังก์ชันที่รับ (shop_id, วันเริ่ม, วันถัดจากวันสุดท้าย) แล้วคืนรายการสลิป[m
+[32m+[m[32mSlipSource = Callable[[str, date, date], list[SlipRecord]][m
+[32m+[m
+[32m+[m
+[32m+[m[32m@lru_cache[m
+[32m+[m[32mdef _engine() -> Engine:[m
+[32m+[m[32m    """สร้างการเชื่อมต่อฐานข้อมูลครั้งเดียวแล้วใช้ซ้ำ"""[m
+[32m+[m[32m    return get_engine()[m
+[32m+[m
+[32m+[m
+[32m+[m[32mdef db_source(shop_id: str, start: date, end: date) -> list[SlipRecord]:[m
+[32m+[m[32m    with Session(_engine()) as session:[m
+[32m+[m[32m        return load_slips(session, shop_id, start, end)[m
+[32m+[m
+[32m+[m
+[32m+[m[32mdef sample_source(shop_id: str, start: date, end: date) -> list[SlipRecord]:[m
+[32m+[m[32m    return sample_slips()[m
+[32m+[m
+[32m+[m
+[32m+[m[32mdef get_source() -> SlipSource:[m
+[32m+[m[32m    return sample_source if os.getenv("REPORTS_SOURCE") == "sample" else db_source[m
+[32m+[m
+ [m
+ @router.get("/summary")[m
+[31m-def summary(mode: Literal["daily", "monthly", "yearly", "custom"] = "daily"):[m
+[31m-    # TODO: แทนที่ด้วยข้อมูลจริง (frontend ใช้รูปแบบนี้ไปก่อนได้)[m
+[31m-    return {[m
+[31m-        "mode": mode,[m
+[31m-        "total_amount": "0.00",[m
+[31m-        "slip_count": 0,[m
+[31m-        "status_counts": {"passed": 0, "suspicious": 0, "failed": 0},[m
+[31m-        "series": [],[m
+[31m-    }[m
+[32m+[m[32mdef summary([m
+[32m+[m[32m    mode: Mode = "daily",[m
+[32m+[m[32m    ref: date | None = Query(None, alias="date"),[m
+[32m+[m[32m    start: date | None = None,[m
+[32m+[m[32m    end: date | None = None,[m
+[32m+[m[32m    shop_id: str | None = None,[m
+[32m+[m[32m    source: SlipSource = Depends(get_source),[m
+[32m+[m[32m):[m
+[32m+[m[32m    ref = ref or datetime.now(BKK).date()[m
+[32m+[m[32m    shop_id = shop_id or os.getenv("SHOP_ID", "shop-1")[m
+[32m+[m[32m    try:[m
+[32m+[m[32m        period_start, period_end = period_range(mode, ref, start, end)[m
+[32m+[m[32m    except ValueError as e:[m
+[32m+[m[32m        raise HTTPException(status_code=422, detail=str(e)) from e[m
+[32m+[m
+[32m+[m[32m    try:[m
+[32m+[m[32m        slips = source(shop_id, period_start, period_end)[m
+[32m+[m[32m    except (SQLAlchemyError, RuntimeError) as e:[m
+[32m+[m[32m        raise HTTPException([m
+[32m+[m[32m            status_code=503,[m
+[32m+[m[32m            detail="อ่านฐานข้อมูลไม่ได้ (สร้างตารางแล้วหรือยัง? "[m
+[32m+[m[32m            "docker compose run --rm api python -m app.verify.db)",[m
+[32m+[m[32m        ) from e[m
+[32m+[m
+[32m+[m[32m    return build_summary(slips, mode, period_start, period_end)[m

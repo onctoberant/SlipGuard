@@ -1,32 +1,19 @@
 """ข้อมูลสลิปตัวอย่างสำหรับทดสอบ API สรุปยอด (แอ๊น)
 
-ใช้ไปก่อนจนกว่าตารางฐานข้อมูลของวี (models.py) จะพร้อม
+ใช้ดูหน้าเว็บตอนฐานข้อมูลยังไม่มีสลิป: ตั้ง REPORTS_SOURCE=sample ใน .env
 สุ่มแบบกำหนด seed ทุกครั้งจึงได้ข้อมูลชุดเดิมสำหรับวันเดียวกัน
 """
 
 import random
-from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from functools import lru_cache
 
+from app.api.summary import BKK, SlipRecord
 from app.core.contracts import Verdict
-
-BKK = timezone(timedelta(hours=7))  # ไทยไม่มี daylight saving ใช้ +07:00 ได้ตลอด
 
 BANKS = ["KBANK", "SCB", "BBL", "KTB", "BAY", "TTB"]
 AMOUNTS = [59, 89, 120, 150, 199, 250, 299, 350, 490, 590, 890, 1200, 1590]
-
-
-@dataclass(frozen=True)
-class SlipRecord:
-    """สลิปหนึ่งใบที่ตรวจแล้ว (โครงเดียวกับที่คาดว่าจะเก็บใน DB)"""
-
-    trans_ref: str
-    bank: str
-    amount: Decimal
-    verdict: Verdict
-    created_at: datetime  # ต้องมี timezone เสมอ
 
 
 def sample_slips(today: date | None = None, days: int = 400) -> list[SlipRecord]:

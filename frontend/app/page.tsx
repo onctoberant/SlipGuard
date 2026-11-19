@@ -1,5 +1,5 @@
-// หน้าสรุปยอดของแม่ค้า (แอ๊น) ใช้ทั้งหลังบ้านและใน LIFF
-// TODO แอ๊น: กราฟจริง, เลือกช่วงวันเอง (custom), คิวรอตรวจ, เชื่อม LIFF SDK
+// หน้าสรุปยอดของแม่ค้า (แอ๊น) อ่านยอดจาก API ซึ่งอ่านจากตาราง slips
+// แผนเร่ง: ตัด LIFF แล้ว demo หน้านี้บนเว็บ (localhost:3000)
 
 import Link from "next/link";
 
@@ -23,12 +23,15 @@ type Summary = {
   series: { label: string; amount: string; slip_count: number }[];
 };
 
-async function getSummary(mode: Mode): Promise<Summary | null> {
+// คืนยอด หรือข้อความบอกว่าทำไมอ่านไม่ได้
+async function getSummary(mode: Mode): Promise<Summary | string> {
   try {
     const res = await fetch(`${API}/api/v1/reports/summary?mode=${mode}`, { cache: "no-store" });
-    return res.ok ? res.json() : null;
+    if (res.ok) return res.json();
+    const body = await res.json().catch(() => null);
+    return body?.detail ?? `API ตอบกลับ ${res.status}`;
   } catch {
-    return null;
+    return "ยังเชื่อมต่อ API ไม่ได้";
   }
 }
 
@@ -39,7 +42,8 @@ export default async function Home({ searchParams }: { searchParams: { mode?: st
   const mode: Mode = MODES.some((m) => m.key === searchParams.mode)
     ? (searchParams.mode as Mode)
     : "daily";
-  const s = await getSummary(mode);
+  const result = await getSummary(mode);
+  const s = typeof result === "string" ? null : result;
   const max = s ? Math.max(1, ...s.series.map((b) => Number(b.amount))) : 1;
 
   return (
@@ -65,7 +69,7 @@ export default async function Home({ searchParams }: { searchParams: { mode?: st
       </nav>
 
       {!s ? (
-        <p>ยังเชื่อมต่อ API ไม่ได้</p>
+        <p>{result as string}</p>
       ) : (
         <>
           <p style={{ fontSize: 32, fontWeight: 700, margin: "0 0 4px" }}>฿{baht(s.total_amount)}</p>

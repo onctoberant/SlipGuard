@@ -1,6 +1,7 @@
 """คำนวณยอดสรุป วัน/เดือน/ปี/ช่วงที่เลือก (แอ๊น)
 
-แยกออกจาก reports.py เพื่อให้เทสต์ได้โดยไม่ต้องยิง HTTP
+ไฟล์นี้เป็นฟังก์ชันล้วน ไม่แตะฐานข้อมูล จึงเทสต์ได้ง่าย
+ส่วนอ่านจากฐานข้อมูลอยู่ใน store.py
 
 กติกา:
 - total_amount และ slip_count นับเฉพาะสลิปที่ผ่าน (✅)
@@ -10,15 +11,28 @@
 """
 
 from collections.abc import Iterable
-from datetime import date, timedelta
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Literal
 
-from app.api.sample_data import BKK, SlipRecord
 from app.core.contracts import Verdict
+
+BKK = timezone(timedelta(hours=7))  # ไทยไม่มี daylight saving ใช้ +07:00 ได้ตลอด
 
 Mode = Literal["daily", "monthly", "yearly", "custom"]
 MAX_CUSTOM_DAYS = 366
+
+
+@dataclass(frozen=True)
+class SlipRecord:
+    """สลิปหนึ่งใบในรูปที่การสรุปยอดต้องใช้ (มาจากตาราง slips หรือข้อมูลตัวอย่าง)"""
+
+    trans_ref: str
+    bank: str
+    amount: Decimal
+    verdict: Verdict
+    created_at: datetime  # ต้องมี timezone เสมอ
 
 
 def period_range(
@@ -62,7 +76,7 @@ def bucket_of(mode: Mode, slip: SlipRecord) -> str:
     return local.date().isoformat()
 
 
-def summarize(slips: Iterable[SlipRecord], mode: Mode, start: date, end: date) -> dict:
+def build_summary(slips: Iterable[SlipRecord], mode: Mode, start: date, end: date) -> dict:
     labels = bucket_labels(mode, start, end)
     amounts = {label: Decimal("0") for label in labels}
     counts = {label: 0 for label in labels}
@@ -95,3 +109,28 @@ def summarize(slips: Iterable[SlipRecord], mode: Mode, start: date, end: date) -
             for label in labels
         ],
     }
+
+
+def _thai_date(d: date) -> str:
+    return f"{d.day}/{d.month}/{d.year + 543}"
+
+
+def summary_message(summary: dict) -> str:
+    """ข้อความสรุปยอดสำหรับตอบแม่ค้าใน LINE (แพรวเรียกใช้หลัง summarize())"""
+    start = date.fromisoformat(summary["start"])
+    mode = summary["mode"]
+    if mode == "daily":
+        title = f"ยอดวันที่ {_thai_date(start)}"
+    elif mode == "monthly":
+        title = f"ยอดเดือน {start.month}/{start.year + 543}"
+    elif mode == "yearly":
+        title = f"ยอดปี {start.year + 543}"
+    else:
+        title = f"ยอด {_thai_date(start)} – {_thai_date(date.fromisoformat(summary['end']))}"
+
+    counts = summary["status_counts"]
+    return (
+        f"📊 {title}\n"
+        f"฿{Decimal(summary['total_amount']):,.2f} จาก {summary['slip_count']} สลิปที่ผ่าน\n"
+        f"⚠️ รอตรวจ {counts['suspicious']} ใบ · ❌ ไม่ผ่าน {counts['failed']} ใบ"
+    )

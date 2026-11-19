@@ -3,8 +3,8 @@ from decimal import Decimal
 
 import pytest
 
-from app.api.sample_data import BKK, SlipRecord, sample_slips
-from app.api.summary import period_range, summarize
+from app.api.sample_data import sample_slips
+from app.api.summary import BKK, SlipRecord, build_summary, period_range, summary_message
 from app.core.contracts import Verdict
 
 
@@ -31,7 +31,7 @@ SLIPS = [
 
 
 def run(mode, ref=DAY, start=None, end=None, slips=SLIPS):
-    return summarize(slips, mode, *period_range(mode, ref, start, end))
+    return build_summary(slips, mode, *period_range(mode, ref, start, end))
 
 
 def test_daily_counts_only_passed_amount():
@@ -92,16 +92,62 @@ def test_sample_data_is_repeatable_and_has_today():
     assert all(s.created_at.tzinfo is not None for s in a)
 
 
+def test_summary_message_for_line():
+    text = summary_message(run("daily"))
+    assert "18/11/2569" in text
+    assert "฿350.00 จาก 2 สลิปที่ผ่าน" in text
+    assert "รอตรวจ 1 ใบ" in text and "ไม่ผ่าน 1 ใบ" in text
+    assert "ยอดเดือน 11/2569" in summary_message(run("monthly"))
+
+
+def test_summary_message_uses_thousands_separator():
+    big = [slip(12500, Verdict.PASSED, datetime(2026, 11, 18, 9, 0, tzinfo=BKK))]
+    assert "฿12,500.00" in summary_message(run("daily", slips=big))
+
+
 def test_summary_endpoint():
     from fastapi.testclient import TestClient
 
+    from app.api.reports import get_source
     from app.main import app
 
-    client = TestClient(app)
-    r = client.get("/api/v1/reports/summary", params={"mode": "monthly", "date": "2026-11-18"})
-    assert r.status_code == 200
-    body = r.json()
-    assert body["start"] == "2026-11-01"
-    assert set(body) >= {"total_amount", "slip_count", "status_counts", "series"}
+    seen = {}
 
-    assert client.get("/api/v1/reports/summary", params={"mode": "custom"}).status_code == 422
+    def fake_source(shop_id, start, end):
+        seen["shop_id"] = shop_id
+        return SLIPS
+
+    app.dependency_overrides[get_source] = lambda: fake_source
+    try:
+        client = TestClient(app)
+        r = client.get(
+            "/api/v1/reports/summary", params={"mode": "monthly", "date": "2026-11-18", "shop_id": "shop-9"}
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["start"] == "2026-11-01"
+        assert body["total_amount"] == "420.00"
+        assert seen["shop_id"] == "shop-9"
+
+        assert client.get("/api/v1/reports/summary", params={"mode": "custom"}).status_code == 422
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_summary_endpoint_reports_database_error():
+    from fastapi.testclient import TestClient
+    from sqlalchemy.exc import OperationalError
+
+    from app.api.reports import get_source
+    from app.main import app
+
+    def broken_source(shop_id, start, end):
+        raise OperationalError("SELECT", {}, Exception("no such table: slips"))
+
+    app.dependency_overrides[get_source] = lambda: broken_source
+    try:
+        r = TestClient(app).get("/api/v1/reports/summary")
+        assert r.status_code == 503
+        assert "app.verify.db" in r.json()["detail"]
+    finally:
+        app.dependency_overrides.clear()
