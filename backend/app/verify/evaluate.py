@@ -305,6 +305,29 @@ def run_vision(image: bytes) -> tuple[SlipData, list[LayerResult]]:
     layers, data = pipeline.check_image(image)
     return data, layers
 
+#--fix--
+def build_image_index(images_dir: Path) -> dict[str, Path]:
+    """หารูปทุกไฟล์ในโฟลเดอร์ รวมโฟลเดอร์ย่อย (เช่น Real/ กับ Fake/) → {ชื่อไฟล์: path เต็ม}
+
+    labels_all.csv ของชิชาเก็บแค่ชื่อไฟล์ แต่รูปอยู่ในโฟลเดอร์ย่อย จึงต้องหาให้ก่อน
+    rglob("*") = ค้นทุกไฟล์ทุกชั้นของโฟลเดอร์ · ชื่อซ้ำกัน ใช้ไฟล์แรกที่เจอ
+    """
+    index: dict[str, Path] = {}
+    for path in images_dir.rglob("*"):
+        if path.is_file():
+            index.setdefault(path.name, path)
+    return index
+
+
+def find_image(images_dir: Path, file: str, index: dict[str, Path]) -> Path:
+    """หา path ของรูป: ลองตรงๆ ก่อน (images/file) ไม่เจอค่อยหาจากชื่อไฟล์ในโฟลเดอร์ย่อย
+    ไม่เจอเลย = คืน path ตรงๆ → อ่านไฟล์แล้ว error FileNotFound → ถูกจดในหัวข้อ "รูปที่รันไม่ได้" ในรายงาน
+    """
+    direct = images_dir / file
+    if direct.is_file():
+        return direct
+    return index.get(Path(file).name, direct)
+
 
 # ---------- main ----------
 
@@ -330,10 +353,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"❌ ไม่มีรูปใน split {args.split}", file=sys.stderr)
         return 1
 
+    image_index = build_image_index(args.images)   # หารูปในโฟลเดอร์ย่อยครั้งเดียว ใช้ทั้งรอบ
     items: list[ImageResult] = []
     errors: list[str] = []
     for i, row in enumerate(chosen, start=1):
-        path = args.images / row.file
+        path = find_image(args.images, row.file, image_index)
         try:
             image = path.read_bytes()
             started = time.perf_counter()
