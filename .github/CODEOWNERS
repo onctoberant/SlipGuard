@@ -1,7 +1,34 @@
-# เปลี่ยน @member-a ... @member-e เป็น GitHub username จริง
-*                       @member-a
-/backend/app/line/      @member-b
-/backend/app/vision/    @member-c
-/backend/app/verify/    @member-d
-/backend/app/api/       @member-d
-/frontend/              @member-e
+# เจ้าของแต่ละส่วน (GitHub จะขอให้เจ้าของรีวิวอัตโนมัติเมื่อมีคนแก้ไฟล์ในส่วนนั้น)
+# บรรทัดล่างทับบรรทัดบน → ใส่แบบกว้างไว้บน แบบเจาะจงไว้ล่าง
+
+# ค่าเริ่มต้น: ไฟล์ที่ไม่มีเจ้าของเฉพาะ
+*                                   @muppygogo
+
+# แพรว — LINE
+/backend/app/line/                  @muppygogo
+
+# บีม + ชิชา — vision (ใช้โฟลเดอร์ร่วมกัน แยกตามไฟล์ด้านล่าง)
+/backend/app/vision/                @Saruchawiri @pattarathidacharujitchamroen-bit
+/backend/app/vision/precheck.py     @Saruchawiri
+/backend/app/vision/qr.py           @Saruchawiri
+/backend/app/vision/ocr.py          @Saruchawiri
+/backend/app/vision/layout.py       @pattarathidacharujitchamroen-bit
+/backend/app/vision/tamper.py       @pattarathidacharujitchamroen-bit
+/backend/scripts/eval_vision.py     @Saruchawiri
+/backend/scripts/make_sample_dataset.py @Saruchawiri
+/datasets/                          @pattarathidacharujitchamroen-bit
+/ml/                                @pattarathidacharujitchamroen-bit
+
+# วี — ตัดสินผล + ฐานข้อมูล + contracts
+/backend/app/verify/                @realwee
+/backend/app/core/contracts.py      @realwee
+
+# แอ๊น — API สรุปยอด + LIFF + CI
+/backend/app/api/                   @onctoberant
+/frontend/                          @onctoberant
+/.github/workflows/                 @onctoberant
+
+# บีม — docker (ต้องอยู่ล่างสุด เพราะ /frontend/Dockerfile อยู่ในโฟลเดอร์ /frontend/ ของแอ๊น)
+/docker-compose.yml                 @Saruchawiri
+/backend/Dockerfile                 @Saruchawiri
+/frontend/Dockerfile                @Saruchawiri
