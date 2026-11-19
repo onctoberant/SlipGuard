@@ -93,7 +93,7 @@ def test_default_threshold_is_conservative(original, edited):
 @pytest.mark.parametrize("data", [b"", b"garbage"])
 def test_unreadable_image_is_skipped_not_flagged(data):
     result = check_tamper(data)
-    assert result.passed and result.risk == 0
+    assert not result.passed and result.risk == 0
     assert "ข้าม" in result.reason
 
 
