@@ -67,6 +67,23 @@ def test_parse_datetime(text, expected):
     assert parse_datetime(normalize(text)) == expected
 
 
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("5 พ.ุย. 2569 - 09:31", datetime(2026, 11, 5, 9, 31)),   # OCR แทรกสระอุเกิน (เจอจากชุดจำลอง)
+        ("7 มี.ค. 69 10:00", datetime(2026, 3, 7, 10, 0)),        # มี.ค. ยังเป็นมีนาคม
+        ("7 ม.ค. 69 10:00", datetime(2026, 1, 7, 10, 0)),         # ม.ค. ยังเป็นมกราคม
+    ],
+)
+def test_parse_datetime_tolerates_extra_marks(text, expected):
+    assert parse_datetime(normalize(text)) == expected
+
+
+def test_parse_datetime_does_not_guess_ambiguous_month():
+    # "ม.ุค." ตัดสระแล้วเป็นได้ทั้ง ม.ค. และ มี.ค. → ไม่เดา
+    assert parse_datetime("7 ม.ุค. 69 10:00") is None
+
+
 def test_parse_datetime_skips_impossible_date():
     assert parse_datetime("31 ก.พ. 69 10:00") is None
 

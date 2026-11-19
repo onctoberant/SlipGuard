@@ -134,11 +134,23 @@ _DATE_TIME = re.compile(
 _NUM_DATE_TIME = re.compile(r"(?P<d>\d{1,2})[/\-](?P<mo>\d{1,2})[/\-](?P<y>\d{4}|\d{2})(?!\d)" + _TIME)
 
 
+# OCR ภาษาไทยชอบแทรกสระ/วรรณยุกต์เกิน เช่น "พ.ย." → "พ.ุย." จึงเทียบแบบตัดสระบน-ล่าง/วรรณยุกต์ออกด้วย
+# แต่ "ม.ค." กับ "มี.ค." ตัดแล้วเหลือ "มค" เหมือนกัน → แบบนี้ไม่เดา (เก็บเป็น None)
+_TH_MARKS = re.compile("[ัิ-ฺ็-๎]")
+_TH_SKELETON: dict[str, int | None] = {}
+for _name, _num in _TH_MONTHS.items():
+    _sk = _TH_MARKS.sub("", _name)
+    _TH_SKELETON[_sk] = _num if _TH_SKELETON.get(_sk, _num) == _num else None
+
+
 def _month(token: str) -> tuple[int, bool] | None:
     """คืน (เดือน, เป็นเดือนภาษาไทยไหม)"""
     th = token.replace(".", "").replace(" ", "")
     if th in _TH_MONTHS:
         return _TH_MONTHS[th], True
+    skeleton = _TH_SKELETON.get(_TH_MARKS.sub("", th))
+    if skeleton is not None:
+        return skeleton, True
     en = token[:3].lower()
     if en in _EN_MONTHS:
         return _EN_MONTHS[en], False

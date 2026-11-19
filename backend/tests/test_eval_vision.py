@@ -70,7 +70,7 @@ def test_end_to_end_on_synthetic_set(tmp_path):
         ["k1.jpg", "KBANK", REF_K, "1250.00", "2026-11-18 14:32", "val", "0", "", ""],
         ["k2.jpg", "KBANK", REF_K, "1,250.00", "2026-11-18 14:32", "val", "0", "", ""],
         ["s1.jpg", "SCB", REF_S, "500.00", "2026-11-18 09:15", "val", "0", "", ""],
-        ["k1_qr.jpg", "KBANK", REF_K, "1250.00", "2026-11-18 14:32", "val", "1", "qr_edit", "k1.jpg"],
+        ["k1_qr.jpg", "KBANK", REF_K, "1250.00", "2026-11-18 14:32", "val", "1", "edit_qr", "k1.jpg"],
         ["gone.jpg", "KBANK", "", "", "", "val", "0", "", ""],
         ["t1.jpg", "KBANK", "", "", "", "test", "0", "", ""],  # อยู่ test → ต้องไม่ถูกนับ
     ])
@@ -80,7 +80,7 @@ def test_end_to_end_on_synthetic_set(tmp_path):
     summary = (out / "summary.md").read_text(encoding="utf-8")
     assert "| KBANK | 3 | 2/2 = 100%" in summary          # 2 รูปเปิดได้ + 1 รูปหาย
     assert "| SCB | 1 | 0/1 = 0%" in summary              # ไม่มี QR
-    assert "| qr_edit | 1 |" in summary
+    assert "| edit_qr | 1 |" in summary
 
     with open(out / "per_image.csv", encoding="utf-8-sig") as f:
         rows = {r["file"]: r for r in csv.DictReader(f)}

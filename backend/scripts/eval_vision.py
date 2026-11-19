@@ -14,7 +14,7 @@
 
     file,bank,trans_ref,amount,datetime,split,is_fake,fake_type,source_file
     kbank_001.jpg,KBANK,016322143215BTF04711,1250.00,2026-11-18 14:32,val,0,,
-    kbank_001_amount.jpg,KBANK,016322143215BTF04711,1250.00,2026-11-18 14:32,val,1,amount_edit,kbank_001.jpg
+    kbank_001_amount.jpg,KBANK,016322143215BTF04711,1250.00,2026-11-18 14:32,val,1,edit_amount,kbank_001.jpg
 
 - bank      ชื่อย่อธนาคารผู้โอนแบบเดียวกับ app.vision.qr.BANK_CODES (KBANK, SCB, BBL, KTB, ...)
 - amount    ยอดตามจริงบนสลิป (ทศนิยม 2 ตำแหน่ง ไม่มีจุลภาค)
