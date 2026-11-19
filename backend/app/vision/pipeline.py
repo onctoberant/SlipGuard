@@ -9,13 +9,12 @@ TODO คน C:
 """
 
 from app.core.contracts import LayerResult, SlipData
+from app.vision.precheck import precheck
 
 
 def check_image(image_bytes: bytes) -> tuple[list[LayerResult], SlipData]:
     """รับรูปสลิป คืนผลแต่ละชั้น + ข้อมูลที่อ่านได้"""
-    if not image_bytes:
-        return [LayerResult(layer="L1_precheck", passed=False, risk=100, reason="ไม่มีรูป")], SlipData()
+    layers = [precheck(image_bytes)]
 
-    # TODO: แทนที่ด้วยการตรวจจริง
-    layers = [LayerResult(layer="L1_precheck", passed=True)]
+    # TODO: L2–L5
     return layers, SlipData()
