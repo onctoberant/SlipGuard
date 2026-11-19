@@ -40,7 +40,7 @@ file,bank,trans_ref,amount,datetime,split,is_fake,fake_type,source_file
 | `datetime` | เวลาโอน **ค.ศ.** รูปแบบ `YYYY-MM-DD HH:MM` (สลิปไทยมักพิมพ์ พ.ศ. ต้องลบ 543) | `2026-01-01 09:00` |
 | `split` | `train` / `val` / `test` (ดูกติกาการแบ่งด้านล่าง) ตอนเก็บข้อมูลใหม่เว้นว่างไว้ก่อน | |
 | `is_fake` | `0` = สลิปจริง, `1` = สลิปปลอมที่ทีมสร้างเอง | `0` |
-| `fake_type` | ประเภทการปลอม (เฉพาะ `is_fake=1`): `qr_edit` = แก้ข้อมูลใน QR, `amount_edit` = แก้ยอดบนรูปแต่ QR เดิม | `amount_edit` |
+| `fake_type` | ประเภทการปลอม (เฉพาะ `is_fake=1`): `edit_amount` แก้ยอด, `edit_name` แก้ชื่อ, `edit_datetime` แก้วันเวลา, `edit_qr` แก้/เปลี่ยน QR, `copy_move` ลอกส่วนในรูปเดียวกันมาแปะทับ, `splice` เอาส่วนจากสลิปอื่นมาแปะ | `edit_amount` |
 | `source_file` | ชื่อไฟล์สลิปจริงที่ใช้เป็นต้นฉบับในการทำสลิปปลอม (เฉพาะ `is_fake=1`) | `kbank_example_001.jpg` |
 
 สำหรับสลิปปลอม ให้ `bank`, `trans_ref`, `amount`, `datetime` เป็น **ค่าของสลิปต้นฉบับ** (ค่าที่ถูกต้อง)
