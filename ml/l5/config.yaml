@@ -1,0 +1,21 @@
+# config การเทรน L5 (ใช้กับ train.py / ablation.py / ela_baseline.py / evaluate_test.py)
+# path ของข้อมูลชี้ไปที่โฟลเดอร์ Drive ทีม (ไม่ copy ข้อมูลเข้า repo)
+
+data:
+  labels: /path/to/drive/Real/labels_all.csv   # ไฟล์จาก backend/scripts/split_dataset.py
+  images: /path/to/drive/Real/images            # รูปสลิปจริง + ปลอม (ชื่อตรงกับคอลัมน์ file)
+
+input_size: [448, 224]   # สูง × กว้าง (สลิปเป็นแนวตั้ง ~2:1) ใหญ่ขึ้น = เห็นร่องรอยชัดขึ้นแต่ช้าลง
+pretrained: true         # เริ่มจากน้ำหนัก ImageNet (ครั้งแรกจะดาวน์โหลด ~10 MB)
+
+epochs: 30
+batch_size: 16
+lr: 0.0005
+weight_decay: 0.0001
+
+max_fpr: 0.03            # สลิปจริงโดนเตือนผิดได้ไม่เกิน 3% (ใช้เลือก threshold บน val)
+seeds: [0, 1, 2]         # ablation รันทุก input × ทุก seed
+inputs: [rgb, ela]
+
+out_dir: runs            # ผลการเทรน (อยู่ใน .gitignore)
+num_threads: 4           # จำนวน thread ของ CPU ที่ PyTorch ใช้
