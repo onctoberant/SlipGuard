@@ -19,11 +19,6 @@
 /datasets/                          @pattarathidacharujitchamroen-bit
 /ml/                                @pattarathidacharujitchamroen-bit
 
-# บีม — docker
-/docker-compose.yml                 @Saruchawiri
-/backend/Dockerfile                 @Saruchawiri
-/frontend/Dockerfile                @Saruchawiri
-
 # วี — ตัดสินผล + ฐานข้อมูล + contracts
 /backend/app/verify/                @realwee
 /backend/app/core/contracts.py      @realwee
@@ -32,3 +27,8 @@
 /backend/app/api/                   @onctoberant
 /frontend/                          @onctoberant
 /.github/workflows/                 @onctoberant
+
+# บีม — docker (ต้องอยู่ล่างสุด เพราะ /frontend/Dockerfile อยู่ในโฟลเดอร์ /frontend/ ของแอ๊น)
+/docker-compose.yml                 @Saruchawiri
+/backend/Dockerfile                 @Saruchawiri
+/frontend/Dockerfile                @Saruchawiri
