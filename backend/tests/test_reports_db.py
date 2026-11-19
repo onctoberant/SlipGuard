@@ -1,13 +1,18 @@
-"""เทสต์ summarize() ที่อ่านจากตาราง slips จริง (ใช้ SQLite ในหน่วยความจำ ไม่ต้องใช้ docker)"""
+"""เทสต์ summarize() / load_recent() / seed_demo ที่อ่านเขียนตาราง slips จริง (แอ๊น)
+
+ใช้ SQLite ในหน่วยความจำ ("sqlite://") แทน Postgres → ไม่ต้องเปิด docker ก็รันได้ และ CI รันได้
+ข้อควรระวัง: SQLite เก็บเวลาแบบไม่มี timezone จึงใส่เวลาเป็น UTC ทุกครั้งในเทสต์นี้
+"""
 
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
-from app.api.store import summarize
+from app.api.seed_demo import DEMO_PREFIX, seed
+from app.api.store import load_recent, summarize
 from app.verify.models import Base, Slip
 
 UTC = timezone.utc
@@ -16,16 +21,18 @@ DAY = date(2026, 11, 18)
 
 @pytest.fixture
 def session():
+    """ฐานข้อมูลใหม่เอี่ยมทุกเทสต์ (สร้างตารางตาม models.py ของวี) แล้วทิ้งเมื่อเทสต์จบ"""
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
     with Session(engine) as s:
         yield s
 
 
-_counter = 0
+_counter = 0  # ใช้สร้าง line_message_id / trans_ref ไม่ซ้ำกัน (ทั้งสองคอลัมน์มี unique)
 
 
-def add(session, *, amount="100.00", verdict="passed", at, shop_id="shop-1", merchant_verdict=None):
+def add(session, *, amount="100.00", verdict="passed", at, shop_id="shop-1", merchant_verdict=None,
+        reasons=None):
     """เพิ่มสลิป 1 ใบ · at = เวลาแบบ UTC"""
     global _counter
     _counter += 1
@@ -39,18 +46,19 @@ def add(session, *, amount="100.00", verdict="passed", at, shop_id="shop-1", mer
             amount=Decimal(amount) if amount is not None else None,
             verdict=verdict,
             fraud_score=0,
+            reasons=reasons or [],
             received_at=at,
             merchant_verdict=merchant_verdict,
         )
     )
-    session.flush()
+    session.flush()  # ส่งเข้าฐานข้อมูลทันที (ยังไม่ commit) query ถัดไปจะเห็นแถวนี้
 
 
 def test_day_counts_only_passed_slips_of_this_shop(session):
     add(session, amount="100.00", at=datetime(2026, 11, 18, 3, 0, tzinfo=UTC))  # 10:00 ไทย
     add(session, amount="250.00", at=datetime(2026, 11, 18, 5, 0, tzinfo=UTC))
     add(session, amount="999.00", verdict="suspicious", at=datetime(2026, 11, 18, 6, 0, tzinfo=UTC))
-    add(session, amount="500.00", shop_id="shop-2", at=datetime(2026, 11, 18, 6, 0, tzinfo=UTC))
+    add(session, amount="500.00", shop_id="shop-2", at=datetime(2026, 11, 18, 6, 0, tzinfo=UTC))  # ร้านอื่น
 
     r = summarize(session, "shop-1", "day", today=DAY)
     assert r["total_amount"] == "350.00"
@@ -71,7 +79,7 @@ def test_month_and_year(session):
     add(session, amount="100.00", at=datetime(2026, 11, 1, 3, 0, tzinfo=UTC))
     add(session, amount="200.00", at=datetime(2026, 11, 30, 3, 0, tzinfo=UTC))
     add(session, amount="400.00", at=datetime(2026, 2, 1, 3, 0, tzinfo=UTC))
-    add(session, amount="800.00", at=datetime(2025, 12, 31, 3, 0, tzinfo=UTC))
+    add(session, amount="800.00", at=datetime(2025, 12, 31, 3, 0, tzinfo=UTC))  # ปีก่อน ไม่นับ
 
     assert summarize(session, "shop-1", "month", today=DAY)["total_amount"] == "300.00"
     assert summarize(session, "shop-1", "year", today=DAY)["total_amount"] == "700.00"
@@ -91,6 +99,7 @@ def test_merchant_review_overrides_system_verdict(session):
 
 
 def test_passed_slip_without_amount_counts_as_zero(session):
+    # OCR อ่านยอดไม่ได้ (NULL) แต่ผ่าน → นับเป็น 1 ใบ ยอด 0
     add(session, amount=None, at=datetime(2026, 11, 18, 3, 0, tzinfo=UTC))
 
     r = summarize(session, "shop-1", "day", today=DAY)
@@ -99,7 +108,53 @@ def test_passed_slip_without_amount_counts_as_zero(session):
 
 
 def test_empty_shop_gives_zero(session):
+    # ร้านยังไม่มีสลิปเลย → ยอด 0 แต่กราฟยังมีครบ 24 ช่อง
     r = summarize(session, "shop-1", "day", today=DAY)
     assert r["total_amount"] == "0.00"
     assert r["slip_count"] == 0
     assert len(r["series"]) == 24
+
+
+def test_load_recent_newest_first_thai_time_and_shop_only(session):
+    add(session, amount="100.00", at=datetime(2026, 11, 18, 3, 0, tzinfo=UTC))
+    add(session, amount="250.00", verdict="failed", reasons=["สลิปนี้ถูกใช้ไปแล้ว"],
+        at=datetime(2026, 11, 18, 5, 0, tzinfo=UTC))
+    add(session, amount="999.00", shop_id="shop-2", at=datetime(2026, 11, 18, 6, 0, tzinfo=UTC))
+
+    items = load_recent(session, "shop-1", limit=10)
+    assert [i["amount"] for i in items] == ["250.00", "100.00"]  # ใหม่ก่อน, ไม่มีของร้านอื่น
+    assert items[0]["received_at"] == "2026-11-18T12:00+07:00"   # 05:00 UTC = 12:00 ไทย
+    assert items[0]["verdict"] == "failed"
+    assert items[0]["reasons"] == ["สลิปนี้ถูกใช้ไปแล้ว"]
+    assert load_recent(session, "shop-1", limit=1)[0]["amount"] == "250.00"  # limit ใช้ได้
+
+
+def test_load_recent_uses_merchant_verdict(session):
+    add(session, verdict="suspicious", merchant_verdict="passed", at=datetime(2026, 11, 18, 3, 0, tzinfo=UTC))
+    item = load_recent(session, "shop-1")[0]
+    assert item["verdict"] == "passed"
+    assert item["reviewed"] is True
+
+
+def _count(session):
+    """นับแถวทั้งหมดในตาราง slips"""
+    return session.scalar(select(func.count()).select_from(Slip))
+
+
+def test_seed_demo_is_repeatable_and_keeps_real_slips(session):
+    # สลิปจริง 1 ใบ (line_message_id ไม่ได้ขึ้นต้นด้วย DEMO-) ต้องไม่โดนลบ
+    add(session, at=datetime(2026, 11, 18, 3, 0, tzinfo=UTC))
+
+    _, added = seed(session, "shop-1", days=10)
+    assert added > 0
+    assert _count(session) == added + 1
+
+    # รันซ้ำ: ลบของเก่าก่อนใส่ใหม่ → จำนวนเท่าเดิม ไม่ซ้ำ
+    removed, added_again = seed(session, "shop-1", days=10)
+    assert removed == added
+    assert _count(session) == added_again + 1
+
+    # --clear: เหลือแค่สลิปจริง
+    seed(session, "shop-1", days=10, clear_only=True)
+    assert _count(session) == 1
+    assert not session.scalar(select(Slip).where(Slip.line_message_id.like(f"{DEMO_PREFIX}%")))
