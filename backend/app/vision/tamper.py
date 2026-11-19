@@ -205,6 +205,9 @@ def check_tamper(
     if img is None:
         return LayerResult(layer=LAYER, passed=False, risk=0, reason="ข้าม L5: เปิดรูปไม่ได้")
 
+    if model is None:
+        model = default_model()
+
     score = ela_score(img)
 
     if model is not None:
