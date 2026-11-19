@@ -93,7 +93,7 @@ cp .env.example .env        # Windows (cmd): copy .env.example .env
 
 > ⏳ **แพรวเขียน:** เปิด URL สาธารณะให้ webhook (เช่น ngrok / cloudflared) → ตั้ง Webhook URL เป็น `https://<url>/webhooks/line` → กด Verify → เพิ่มเพื่อน OA ทดสอบ → ส่งรูปสลิป → ต้องได้การ์ด ✅ / ⚠️ / ❌ กลับมา
 
-## 8. วัดผลอ่าน QR / OCR (L2, L3)
+## 8. วัดผล L1 เช็กรูป / L2 QR / L3 OCR
 
 **ลองก่อนด้วยชุดสลิปจำลอง** (ไม่ต้องมีสลิปจริง ใช้เวลาประมาณ 1 นาที):
 

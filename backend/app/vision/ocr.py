@@ -9,8 +9,7 @@
 - `check_ocr(image)` → (LayerResult "L3_ocr", SlipData) ตาม contracts.py
 - `read_slip_text(image)` → OCRResult รายละเอียดเต็ม (ไม่ throw)
 
-หมายเหตุ: SlipData ใน contracts.py ยังไม่มีช่องวันเวลา → วันเวลาอยู่ใน OCRResult ก่อน
-(เสนอวีเพิ่ม `transferred_at` ใน SlipData สำหรับ L7 สลิปเก่า)
+วันเวลาโอนส่งต่อใน `SlipData.transferred_at` (ไม่มีเขตเวลา = เวลาไทย) ให้ L7 เช็กสลิปเก่า
 """
 
 from __future__ import annotations
@@ -26,7 +25,7 @@ import cv2
 import numpy as np
 
 from app.core.contracts import LayerResult, SlipData
-from app.vision.qr import ImageInput, load_image
+from app.vision.precheck import ImageInput, load_image
 
 TESSERACT_LANG = "tha+eng"
 TESSERACT_CONFIG = "--psm 4"  # คอลัมน์เดียว ขนาดตัวอักษรหลายขนาด (แบบหน้าสลิป)
@@ -282,7 +281,9 @@ _RISK: dict[OCRStatus, tuple[int, str]] = {
 def to_contract(result: OCRResult) -> tuple[LayerResult, SlipData]:
     risk, reason = _RISK[result.status]
     layer = LayerResult(layer=LAYER_NAME, passed=result.ok, risk=risk, reason=reason)
-    return layer, SlipData(amount=result.fields.amount, bank=result.fields.bank)
+    f = result.fields
+    # transferred_at ไม่มีเขตเวลา = เวลาไทย (verify/age.py ใส่เขตเวลาให้เอง)
+    return layer, SlipData(amount=f.amount, bank=f.bank, transferred_at=f.transferred_at)
 
 
 def check_ocr(image: ImageInput) -> tuple[LayerResult, SlipData]:

@@ -1,4 +1,4 @@
-"""วัดอัตราอ่าน QR (L2) และ OCR (L3) บนชุดสลิปของทีม แยกตามธนาคาร (เกณฑ์ A4)
+"""วัดผล L1 (เช็กรูป), L2 (QR) และ L3 (OCR) บนชุดสลิปของทีม แยกตามธนาคาร (เกณฑ์ A4)
 
 วิธีรัน (จากโฟลเดอร์ backend/):
 
@@ -47,6 +47,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # ให้ import app.* ได้
 
 from app.vision.ocr import OCRStatus, read_slip_text  # noqa: E402
+from app.vision.precheck import precheck  # noqa: E402
 from app.vision.qr import BANK_CODES, QRStatus, read_slip_qr  # noqa: E402
 
 REQUIRED_COLUMNS = {"file", "bank", "trans_ref", "amount", "datetime", "split", "is_fake"}
@@ -143,6 +144,7 @@ def load_labels(path: Path) -> list[Label]:
 class Row:
     label: Label
     error: str = ""
+    l1_reason: str = ""
     qr_status: str = ""
     qr_ref: str = ""
     qr_bank: str = ""
@@ -150,6 +152,7 @@ class Row:
     ocr_amount: Decimal | None = None
     ocr_when: datetime | None = None
     ocr_bank: str = ""
+    l1_ms: float = 0.0
     l2_ms: float = 0.0
     l3_ms: float = 0.0
     checks: dict[str, bool | None] = field(default_factory=dict)
@@ -163,6 +166,10 @@ def evaluate_one(label: Label, images: Path) -> Row:
         return row
     data = path.read_bytes()
 
+    t = time.perf_counter()
+    l1 = precheck(data)
+    row.l1_ms = 1000 * (time.perf_counter() - t)
+    row.l1_reason = l1.reason
     t = time.perf_counter()
     qr = read_slip_qr(data)
     row.l2_ms = 1000 * (time.perf_counter() - t)
@@ -184,6 +191,7 @@ def evaluate_one(label: Label, images: Path) -> Row:
         return ok if has_truth else None  # None = ไม่มีเฉลย ไม่นับ
 
     row.checks = {
+        "l1_pass": l1.passed,  # สลิปจริงที่ไม่ผ่าน = L1 เตือนผิด (ใช้จูน threshold บน train/val)
         "qr_found": qr.status not in (QRStatus.NO_QR, QRStatus.INVALID_IMAGE),
         "qr_ref": check(bool(label.trans_ref), qr.ok and row.qr_ref == label.trans_ref),
         "qr_bank": check(bool(label.bank), row.qr_bank == label.bank),
@@ -196,6 +204,7 @@ def evaluate_one(label: Label, images: Path) -> Row:
 
 
 METRICS = [
+    ("l1_pass", "L1 ผ่าน"),
     ("qr_found", "เจอ QR"),
     ("qr_ref", "QR เลขอ้างอิงถูก"),
     ("qr_bank", "QR ธนาคารถูก"),
@@ -216,7 +225,7 @@ def build_summary(rows: list[Row], split: str) -> str:
     fake = [r for r in rows if r.label.is_fake]
     errors = [r for r in rows if r.error]
 
-    out = [f"# ผลวัด L2 QR / L3 OCR — split: {split}", ""]
+    out = [f"# ผลวัด L1 เช็กรูป / L2 QR / L3 OCR — split: {split}", ""]
     out.append(f"สลิปจริง {len(real)} รูป · สลิปปลอม {len(fake)} รูป · เปิดไม่ได้ {len(errors)} รูป  ")
     out.append("รูปแบบ: ถูก/ทั้งหมด = % [ช่วงความเชื่อมั่น 95% แบบ Wilson] — ธนาคารที่ n < 10 ช่วงจะกว้างมาก อย่าสรุปจากตัวเลขเดียว")
     out.append("")
@@ -259,9 +268,10 @@ def build_summary(rows: list[Row], split: str) -> str:
     out.append("| ชั้น | p50 | p95 | max |")
     out.append("|---|---|---|---|")
     for name, vals in (
+        ("L1 เช็กรูป", [r.l1_ms for r in ok_rows]),
         ("L2 QR", [r.l2_ms for r in ok_rows]),
         ("L3 OCR", [r.l3_ms for r in ok_rows]),
-        ("L2+L3", [r.l2_ms + r.l3_ms for r in ok_rows]),
+        ("L1+L2+L3", [r.l1_ms + r.l2_ms + r.l3_ms for r in ok_rows]),
     ):
         if vals:
             out.append(f"| {name} | {percentile(vals, 50):.0f} | {percentile(vals, 95):.0f} | {max(vals):.0f} |")
@@ -274,21 +284,21 @@ def build_summary(rows: list[Row], split: str) -> str:
 
 
 def write_per_image(rows: list[Row], path: Path) -> None:
-    cols = ["file", "split", "bank", "is_fake", "fake_type", "error",
+    cols = ["file", "split", "bank", "is_fake", "fake_type", "error", "l1_reason",
             "qr_status", "qr_ref", "qr_bank", "ocr_status", "ocr_amount", "ocr_datetime", "ocr_bank",
-            *[f"ok_{m}" for m, _ in METRICS], "l2_ms", "l3_ms"]  # ok_* = 1 ถูก / 0 ผิด / ว่าง ไม่มีเฉลย
+            *[f"ok_{m}" for m, _ in METRICS], "l1_ms", "l2_ms", "l3_ms"]  # ok_* = 1 ถูก / 0 ผิด / ว่าง ไม่มีเฉลย
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
         w.writerow(cols)
         for r in rows:
             lb = r.label
             w.writerow([
-                lb.file, lb.split, lb.bank, int(lb.is_fake), lb.fake_type, r.error,
+                lb.file, lb.split, lb.bank, int(lb.is_fake), lb.fake_type, r.error, r.l1_reason,
                 r.qr_status, r.qr_ref, r.qr_bank, r.ocr_status,
                 r.ocr_amount if r.ocr_amount is not None else "",
                 r.ocr_when.strftime("%Y-%m-%d %H:%M") if r.ocr_when else "", r.ocr_bank,
                 *["" if r.checks.get(m) is None else int(r.checks[m]) for m, _ in METRICS],
-                f"{r.l2_ms:.1f}", f"{r.l3_ms:.1f}",
+                f"{r.l1_ms:.1f}", f"{r.l2_ms:.1f}", f"{r.l3_ms:.1f}",
             ])
 
 
