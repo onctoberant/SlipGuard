@@ -51,7 +51,10 @@ def test_merge_falls_back_to_ocr_bank_when_no_qr():
 
 
 @needs_tesseract
-def test_good_slip_passes_all_three_layers():
+def test_good_slip_passes_all_three_layers(monkeypatch):
+    # เทสต์นี้ดูแค่ L1–L3 จึงปิด L5 ไว้: พอ tamper.py ของชิชา (#20) เข้า main
+    # pipeline จะต่อ L5 ท้ายรายการเอง ลำดับชั้นกับ "ผ่านทุกชั้น" จะขึ้นกับค่า ELA ของรูปจำลอง
+    monkeypatch.setattr(pipeline, "check_tamper", None)
     payload = build_slip_payload(REF, bank_code="004")
     slip, layers = run_pipeline(to_jpeg(render_slip(KBANK_LINES, qr_text=payload)))
     assert layer_names(layers) == ["L1_precheck", "L2_qr", "L3_ocr"]
