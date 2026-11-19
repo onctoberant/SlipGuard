@@ -1,0 +1,5 @@
+file,bank,trans_ref,amount,datetime,split,is_fake,fake_type,source_file
+kbank_example_001.jpg,KBANK,EXAMPLE0000000000000001,1250.00,2026-01-01 09:00,,0,,
+kbank_example_001_amount_edit.jpg,KBANK,EXAMPLE0000000000000001,1250.00,2026-01-01 09:00,,1,amount_edit,kbank_example_001.jpg
+scb_example_002.jpg,SCB,EXAMPLE0000000000000002,300.50,2026-01-02 18:45,,0,,
+scb_example_002_qr_edit.jpg,SCB,EXAMPLE0000000000000002,300.50,2026-01-02 18:45,,1,qr_edit,scb_example_002.jpg
