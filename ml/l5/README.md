@@ -15,7 +15,9 @@ L5 มี 2 ระดับ: **ELA baseline** (กฎ ไม่ต้องเ�
    - ชุด 20+20 แรก (Sprint 1) อยู่ `train` ทั้งหมด · สลิปจริงล็อตใหม่แบ่ง 70/15/15 ตามสลิปต้นฉบับ (seed 463)
    - ส่ง `real_split_for_praew.csv` ให้แพรว: สลิปปลอมต้องอยู่ split เดียวกับต้นฉบับ
    - เพิ่มข้อมูลภายหลังใช้ `--locked-keep <Drive>/Real/labels_all.csv --new <ล็อตใหม่>` (split เดิมไม่เปลี่ยน)
-2. แก้ `ml/l5/config.yaml` ให้ `data.labels` / `data.images` ชี้ไปที่โฟลเดอร์ Drive ที่ sync ลงเครื่อง
+2. แก้ `ml/l5/config.yaml` ให้ `data.labels` ชี้ไปที่ `labels_all.csv` และ `data.images` ชี้ไปที่ **โฟลเดอร์แม่**
+   ที่มี `Real/` `Fake/` `Fake_gen/` (คอลัมน์ `file` เป็นชื่อไฟล์อย่างเดียว สคริปต์หารูปในโฟลเดอร์ย่อยเอง ·
+   ชื่อไฟล์ห้ามซ้ำข้ามโฟลเดอร์)
    **ห้าม copy รูปหรือ CSV เข้า repo** (`ml/.gitignore` กันไว้อีกชั้น แต่ห้ามพึ่งมันอย่างเดียว)
 
 ## 9.2 ติดตั้ง
@@ -45,7 +47,12 @@ pip install -r requirements.txt
 - `test` ใช้ครั้งเดียวตอนจบผ่าน `evaluate_test.py --final` สคริปต์จะสร้าง `runs/TEST_DONE.json` แล้วไม่ยอมรันซ้ำ
   (ถ้าจำเป็นต้องรันซ้ำ ต้องใส่ `--rerun-reason` และเหตุผลจะติดอยู่ในรายงาน)
 - ห้ามดูผล test แล้วกลับไปแก้ threshold / config แล้วรันใหม่
-- threshold เลือกให้ **สลิปจริงโดนเตือนผิด ≤ 3% บน val** (`max_fpr: 0.03`)
+- threshold เลือกให้ **สลิปจริงโดนเตือนผิด ≤ 3%** (`max_fpr: 0.03`): ELA baseline เลือกบน train (รายงาน val) ·
+  model เลือกบน val · ไม่เคยเลือกบน test
+- สลิปปลอมที่มี `source_file` ต้องอยู่ split เดียวกับต้นฉบับ — `load_items()` เช็กให้และหยุดถ้าผิด
+- **ตัวควบคุมบันทึกซ้ำ** (`resave_real_quality: 92`): สลิปปลอมจากสคริปต์ถูกบันทึก JPEG q92 ซ้ำ จึงเพิ่มสำเนา
+  สลิปจริงที่บันทึก q92 ซ้ำ (label จริง) ใน split เดียวกัน ทุกสคริปต์รายงาน FPR แยก "สลิปจริงเดิม" vs
+  "บันทึกซ้ำ" พร้อม Wilson 95% CI · ใน test ตารางหลักนับเฉพาะ test เดิม ตัวควบคุมแยกเป็นอีกตาราง
 
 ## 9.5 นำไปใช้ใน backend
 
@@ -65,3 +72,4 @@ pip install -r requirements.txt
 | `ela_baseline.py` | จูน threshold ของ ELA baseline |
 | `export_onnx.py` | `.pt` → `.onnx` + metadata + ตรวจผลตรงกัน |
 | `evaluate_test.py` | วัดบน test ครั้งเดียว ผ่าน `check_tamper()` ตัวจริง |
+| `tests/` | เทสต์ด้วยชุดข้อมูลจำลอง: `python -m pytest ml/l5/tests -q` (จากรากของ repo ไม่ต้องมี torch) |

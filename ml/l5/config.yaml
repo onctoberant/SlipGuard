@@ -2,8 +2,13 @@
 # path ของข้อมูลชี้ไปที่โฟลเดอร์ Drive ทีม (ไม่ copy ข้อมูลเข้า repo)
 
 data:
-  labels: /path/to/drive/Real/labels_all.csv   # ไฟล์จาก backend/scripts/split_dataset.py
-  images: /path/to/drive/Real/images            # รูปสลิปจริง + ปลอม (ชื่อตรงกับคอลัมน์ file)
+  labels: /path/to/slipdata/labels_all.csv   # labels รวม (สลิปจริง + ปลอมทำมือ + ปลอมจากสคริปต์แพรว)
+  images: /path/to/slipdata                   # โฟลเดอร์แม่ที่มี Real/ Fake/ Fake_gen/ (หารูปในโฟลเดอร์ย่อยเอง)
+
+# สลิปปลอมจากสคริปต์แพรวถูกบันทึก JPEG ใหม่ที่คุณภาพนี้ (make_fake_slips.py --jpeg-quality ค่าเริ่มต้น 92)
+# → เพิ่มสลิปจริงที่บันทึกซ้ำคุณภาพเดียวกัน (ไม่แก้อะไร, label จริง) ทุก split กัน model จำแค่ "การบันทึกซ้ำ"
+# ใส่ null = ปิด
+resave_real_quality: 92
 
 input_size: [448, 224]   # สูง × กว้าง (สลิปเป็นแนวตั้ง ~2:1) ใหญ่ขึ้น = เห็นร่องรอยชัดขึ้นแต่ช้าลง
 pretrained: true         # เริ่มจากน้ำหนัก ImageNet (ครั้งแรกจะดาวน์โหลด ~10 MB)
@@ -13,7 +18,7 @@ batch_size: 16
 lr: 0.0005
 weight_decay: 0.0001
 
-max_fpr: 0.03            # สลิปจริงโดนเตือนผิดได้ไม่เกิน 3% (ใช้เลือก threshold บน val)
+max_fpr: 0.03            # สลิปจริงโดนเตือนผิดได้ไม่เกิน 3% (baseline เลือกบน train · model เลือกบน val · ไม่ใช้ test)
 seeds: [0, 1, 2]         # ablation รันทุก input × ทุก seed
 inputs: [rgb, ela]
 

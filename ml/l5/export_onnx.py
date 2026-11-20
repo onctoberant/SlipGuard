@@ -49,6 +49,7 @@ def export(run: Path, out: Path) -> Path:
         "threshold": repr(float(ckpt["threshold"])),
         "trained_seed": str(ckpt["seed"]),
         "best_epoch": str(ckpt["epoch"]),
+        "resave_real_quality": str((ckpt.get("config") or {}).get("resave_real_quality")),
     }
     for k, v in meta.items():
         m.metadata_props.add(key=k, value=v)

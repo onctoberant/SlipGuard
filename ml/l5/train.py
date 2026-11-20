@@ -8,7 +8,7 @@
 
 ผลลัพธ์ใน <out_dir>/<input>_seed<seed>/:
     best.pt        น้ำหนัก model ของ epoch ที่ดีที่สุดบน val + config + threshold
-    metrics.json   ผลบน val ของ epoch นั้น
+    metrics.json   ผลบน val ของ epoch นั้น (+ FPR แยกสลิปจริงเดิม / บันทึกซ้ำ พร้อม Wilson CI)
     history.csv    loss / ผล val ทุก epoch (ไว้ดูว่า overfit ไหม)
 """
 
@@ -32,6 +32,7 @@ from common import (
     metrics_at,
     pick_threshold,
     require_both_classes,
+    resave_fpr,
     set_seed,
     write_json,
 )
@@ -71,12 +72,15 @@ def train_one(cfg: dict, mode: str, seed: int, out_root: Path | None = None) -> 
     out.mkdir(parents=True, exist_ok=True)
 
     # ---- ข้อมูล (train เทรน / val เลือก epoch + threshold)
-    train_items, val_items = load_items(labels, "train"), load_items(labels, "val")
+    # resave_real_quality: เพิ่มสลิปจริงบันทึก JPEG ซ้ำเป็นตัวควบคุม (ดู common.py) — สร้างใน split เดียวกันเท่านั้น
+    q = cfg.get("resave_real_quality")
+    train_items, val_items = load_items(labels, "train", q), load_items(labels, "val", q)
     require_both_classes(train_items, "train")
     require_both_classes(val_items, "val")
     x_tr, y_tr = load_tensors(train_items, images, mode, size)
     x_va, y_va = load_tensors(val_items, images, mode, size)
-    print(f"[{mode} seed{seed}] train {len(y_tr)} (ปลอม {int(y_tr.sum())}) · val {len(y_va)} (ปลอม {int(y_va.sum())})")
+    print(f"[{mode} seed{seed}] train {len(y_tr)} (ปลอม {int(y_tr.sum())}) · val {len(y_va)} (ปลอม {int(y_va.sum())})"
+          f" · resave q{q}")
 
     # ---- model + loss
     model = build_model(cfg.get("pretrained", True))
@@ -110,17 +114,21 @@ def train_one(cfg: dict, mode: str, seed: int, out_root: Path | None = None) -> 
         # ---- วัดบน val: เลือก threshold ให้ FP ≤ max_fpr แล้วดูว่าจับปลอมได้เท่าไร
         p_va = predict(model, x_va, bs)
         m = metrics_at(y_va, p_va, pick_threshold(y_va, p_va, max_fpr))
+        rs = resave_fpr(val_items, p_va, m["threshold"])
         row = {"epoch": epoch, "loss": float(np.mean(losses)) if losses else float("nan"),
                "val_auc": m["auc"], "val_recall": m["recall"], "val_fpr": m["fpr"], "val_error": m["error"],
+               "val_fpr_real_original": rs["real_original"]["fpr"], "val_fpr_real_resaved": rs["real_resaved"]["fpr"],
                "sec": time.perf_counter() - t0}
         history.append(row)
         print(f"  epoch {epoch:>3} loss {row['loss']:.4f} · val AUC {m['auc']:.3f} "
-              f"recall@FPR≤{max_fpr:.0%} {m['recall']:.3f} error {m['error']:.3f}")
+              f"recall@FPR≤{max_fpr:.0%} {m['recall']:.3f} error {m['error']:.3f} "
+              f"· FP เดิม {rs['real_original']['fp']}/{rs['real_original']['n']} "
+              f"บันทึกซ้ำ {rs['real_resaved']['fp']}/{rs['real_resaved']['n']}")
 
         # ---- เก็บ epoch ที่ดีที่สุด: recall ที่ FP ≤ 3% ก่อน, เสมอกันดู AUC
         key = (m["recall"], m["auc"])
         if best is None or key > best[0]:
-            best = (key, epoch, m)
+            best = (key, epoch, m, rs)
             torch.save({"state_dict": model.state_dict(), "input_mode": mode, "input_size": list(size),
                         "threshold": m["threshold"], "seed": seed, "epoch": epoch, "config": cfg},
                        out / "best.pt")
@@ -129,8 +137,10 @@ def train_one(cfg: dict, mode: str, seed: int, out_root: Path | None = None) -> 
         w = csv.DictWriter(f, fieldnames=list(history[0]))
         w.writeheader()
         w.writerows(history)
-    _, best_epoch, best_m = best
-    result = {"input_mode": mode, "seed": seed, "best_epoch": best_epoch, "val": best_m,
+    _, best_epoch, best_m, best_rs = best
+    # val_resave: FPR แยกสลิปจริงเดิม / สลิปจริงบันทึกซ้ำ — ถ้าบันทึกซ้ำโดนเตือนมากกว่าเยอะ = model จับการบันทึกซ้ำ
+    result = {"input_mode": mode, "seed": seed, "best_epoch": best_epoch, "resave_real_quality": q,
+              "threshold_from": "val", "val": best_m, "val_resave": best_rs,
               "goal_val_error_le_3pct": bool(best_m["error"] <= 0.03)}
     write_json(out / "metrics.json", result)
     print(f"[{mode} seed{seed}] best epoch {best_epoch} → {out / 'best.pt'}")
