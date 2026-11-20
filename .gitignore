@@ -7,3 +7,7 @@ node_modules/
 .next/
 .DS_Store
 eval_out/
+backend/dev.db
+*.sqlite
+*.sqlite3
+run-local.bat
