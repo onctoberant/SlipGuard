@@ -1,23 +1,32 @@
+# CI: GitHub รันเทสต์ให้อัตโนมัติทุกครั้งที่เปิด/อัปเดต PR
+# PR จะ merge ได้ต้องผ่านทั้ง 2 job ข้างล่าง (กติกาทีม: approve 1 คน + CI ผ่าน)
+# ไม่ใช้ docker: เครื่องของ GitHub ลง Python/Node เองแล้วรันตรงๆ
+
 name: CI
 
 on:
   pull_request:
+    # รันเฉพาะ PR ที่จะเข้า main (develop ไม่ได้ใช้แล้ว แต่คงไว้ไม่เสียหาย)
     branches: [develop, main]
 
 jobs:
+  # job 1: เทสต์ backend ด้วย pytest
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest          # เครื่อง Linux ของ GitHub (ใช้ฟรีกับ repo นี้)
     defaults:
       run:
-        working-directory: backend
+        working-directory: backend  # ทุกคำสั่งรันในโฟลเดอร์ backend (pytest ต้องรันจากที่นี่ ถึงจะ import app ได้)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4   # ดึงโค้ดของ PR ลงเครื่อง
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.12"    # เวอร์ชันเดียวกับใน backend/Dockerfile
       - run: pip install -r requirements.txt
+      # เทสต์ที่ต้องใช้ tesseract จะ skip เองเพราะเครื่อง CI ไม่มี (รันครบใน docker)
+      # เทสต์ฐานข้อมูลใช้ SQLite ในหน่วยความจำ ไม่ต้องมี Postgres
       - run: pytest -q
 
+  # job 2: เช็กว่าหน้าเว็บ build ได้ (ตรวจ TypeScript + ESLint ไปในตัว)
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -27,6 +36,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-      - run: npm install
+          node-version: "20"        # เวอร์ชันเดียวกับใน frontend/Dockerfile
+      - run: npm install            # ลง package ตาม package-lock.json
+      # build = แปลงโค้ดเป็นเว็บจริง ถ้า type ผิด / lint ไม่ผ่าน จะ fail ตรงนี้
+      # หน้า page.tsx อ่าน searchParams จึงไม่เรียก API ตอน build (ไม่ต้องมี backend)
       - run: npm run build

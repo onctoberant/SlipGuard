@@ -1,0 +1,463 @@
+/* สไตล์ของหน้าสรุปยอด (แอ๊น)
+   ผสม 2 แบบ: เลย์เอาต์การ์ดมุมมนแบบเดิม + แถบเมนู/ท้ายหน้าสีเข้ม ปฏิทิน และปุ่มกรองแบบ flat (UI kit)
+   โทนสี: เขียวมิ้นต์ + เทาเข้ม · ใช้ CSS ธรรมดา ไม่ลงไลบรารีเพิ่ม */
+
+/* ตัวแปรสีที่ใช้ทั้งเว็บ (อยากเปลี่ยนสีทั้งเว็บ แก้ที่นี่ที่เดียว) */
+:root {
+  --mint: #6fc2ad; /* สีหลัก (เขียวมิ้นต์): เมนูที่เลือก, แท่งกราฟ */
+  --mint-dark: #4fa792; /* มิ้นต์เข้ม: ตัวหนังสือสีมิ้นต์บนพื้นขาว (อ่านง่ายกว่ามิ้นต์อ่อน) */
+  --mint-soft: #e3f3ef; /* มิ้นต์อ่อน: พื้นหลังป้าย "ผ่าน" */
+  --dark: #3b4043; /* เทาเข้ม: แถบเมนู, ท้ายหน้า, ปุ่มกรองที่เลือก */
+  --dark-2: #2f3336; /* เทาเข้มกว่า: ตอนเอาเมาส์ชี้เมนู */
+  --amber: #c98a1e; /* รอตรวจ */
+  --amber-soft: #fbf1df;
+  --red: #d0564b; /* ไม่ผ่าน */
+  --red-soft: #fbe7e5;
+  --text: #3b4043; /* ตัวหนังสือหลัก */
+  --muted: #8a9296; /* ตัวหนังสือรอง */
+  --line: #e3e7e8; /* สีเส้นขอบ */
+  --bg: #eef1f2; /* พื้นหลังเทาอ่อน */
+}
+
+/* box-sizing: border-box = ความกว้างรวม padding/ขอบแล้ว คำนวณขนาดง่ายกว่า */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  /* ฟอนต์ที่อ่านภาษาไทยได้ดี มีในเครื่องส่วนใหญ่ ไม่มีก็ใช้ตัวถัดไป */
+  font-family: "Noto Sans Thai", "Sarabun", "Leelawadee UI", "Tahoma", sans-serif;
+  line-height: 1.5;
+  /* เรียงแนวตั้ง + สูงอย่างน้อยเต็มจอ → ท้ายหน้าอยู่ล่างสุดเสมอ แม้เนื้อหาจะสั้น (ตอนยังไม่มีสลิป) */
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* กว้างสุด 760px อยู่กลางจอ (ดูบนมือถือก็ได้ จอกว้างก็ไม่ยืดจนอ่านยาก) */
+.page {
+  flex: 1; /* ยืดกินพื้นที่ที่เหลือ ดันท้ายหน้าลงล่าง */
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px 16px 32px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12px;
+}
+
+/* ---------- แถบเมนูสีเข้มด้านบน ---------- */
+.topbar {
+  background: var(--dark);
+  color: #fff;
+}
+
+.topbar-inner {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 52px;
+}
+
+.logo {
+  letter-spacing: 2px; /* ตัวอักษรห่างกันนิดหน่อย ดูเป็นโลโก้ */
+  font-weight: 300;
+}
+
+.logo b {
+  color: var(--mint);
+  font-weight: 700;
+}
+
+.menu {
+  display: flex;
+  height: 100%; /* เมนูสูงเต็มแถบ กดง่าย */
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+  text-decoration: none;
+  color: #d5d9db;
+  font-size: 14px;
+}
+
+.menu-item:hover {
+  background: var(--dark-2);
+}
+
+.menu-item.active {
+  background: var(--mint); /* เมนูที่เลือกอยู่เป็นช่องสีมิ้นต์ */
+  color: #fff;
+}
+
+/* ---------- หัวหน้า + เลื่อนช่วง ---------- */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.header p {
+  margin: 0;
+}
+
+/* ป้าย "อัปเดตอัตโนมัติ" มุมขวา */
+.live {
+  font-size: 12px;
+  color: var(--mint-dark);
+  white-space: nowrap;
+}
+
+/* แถวเลื่อนช่วง ‹ 19 พ.ย. 2569 › */
+.period {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.period-title {
+  font-weight: 600;
+  min-width: 130px;
+  text-align: center;
+}
+
+.arrow {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid var(--line);
+  text-decoration: none;
+  color: var(--text);
+  font-size: 18px;
+}
+
+.arrow.disabled {
+  color: #c4c8cf; /* ปุ่มถัดไปที่กดไม่ได้ (ช่วงอนาคต) */
+}
+
+.back {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--mint-dark);
+}
+
+/* ---------- การ์ด ---------- */
+/* การ์ดพื้นขาว มุมมน ใช้กับทุกกล่อง */
+.card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+/* หัวข้อในการ์ด: ชื่อซ้าย ข้อมูลเสริมขวา */
+.card-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+
+/* แถวการ์ดตัวเลข: ยอดรวมกว้าง 2 ส่วน การ์ดสถานะ 1 ส่วนเท่ากัน */
+.stats {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.stats .card {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* การ์ดยอดรวมเป็นพื้นมิ้นต์ ให้เด่นกว่าการ์ดอื่น */
+.stats .total {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: #fff;
+}
+
+.stats .total .muted {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.amount {
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+.count strong {
+  font-size: 24px;
+}
+
+/* สีตัวเลขของแต่ละสถานะ */
+.count.ok strong {
+  color: var(--mint-dark);
+}
+.count.warn strong {
+  color: var(--amber);
+}
+.count.bad strong {
+  color: var(--red);
+}
+
+/* ---------- กราฟแท่ง (โหมดวัน/ปี) ---------- */
+.chart {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  height: 170px;
+}
+
+.col {
+  flex: 1; /* ทุกแท่งกว้างเท่ากัน */
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end; /* แท่งตั้งจากล่างขึ้นบน */
+  min-width: 0;
+}
+
+.bar {
+  background: var(--mint);
+  border-radius: 3px 3px 0 0;
+  min-height: 2px; /* ยอด 0 ก็ยังเห็นเส้นบางๆ รู้ว่ามีช่องนั้น */
+}
+
+.bar:hover {
+  background: var(--mint-dark);
+}
+
+.tick {
+  height: 18px;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+  border-top: 1px solid var(--line);
+  padding-top: 2px;
+}
+
+/* ---------- ปฏิทิน (โหมดเดือน) ---------- */
+/* grid 7 คอลัมน์ = 7 วันในสัปดาห์
+   minmax(0, 1fr) = ช่องหดได้จนพอดีจอ (1fr เฉยๆ จะไม่หดเล็กกว่าตัวหนังสือข้างใน แล้วล้นจอมือถือ) */
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cal-weekday {
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  padding-bottom: 4px;
+}
+
+.cal-day {
+  aspect-ratio: 1 / 0.8; /* ช่องเกือบสี่เหลี่ยมจัตุรัส */
+  padding: 4px 6px;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 12px;
+  overflow: hidden; /* ตัวเลขยาวเกินช่องให้ตัดทิ้ง ไม่ดันช่องให้กว้าง */
+}
+
+.cal-num {
+  font-weight: 600;
+}
+
+.cal-amount {
+  text-align: right;
+  font-size: 11px;
+}
+
+/* ความเข้มสีตามยอด: heat-0 ไม่มียอด → heat-4 ยอดสูงสุดของเดือน */
+.heat-0 {
+  background: #f4f6f7;
+  color: var(--muted);
+}
+.heat-1 {
+  background: #d7efe9;
+}
+.heat-2 {
+  background: #aedccf;
+}
+.heat-3 {
+  background: #85cbb8;
+  color: #fff;
+}
+.heat-4 {
+  background: var(--mint-dark);
+  color: #fff;
+}
+
+.cal-day.today {
+  outline: 2px solid var(--dark); /* กรอบวันนี้ */
+  outline-offset: -2px;
+}
+
+.cal-day.future {
+  opacity: 0.45; /* วันที่ยังมาไม่ถึง */
+}
+
+/* ---------- ตารางสลิปล่าสุด ---------- */
+/* ปุ่มกรอง ทั้งหมด / ผ่าน / รอตรวจ / ไม่ผ่าน */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.chip {
+  padding: 3px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px; /* มุมมนสุด = ทรงแคปซูล */
+  text-decoration: none;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.chip.active {
+  background: var(--dark);
+  border-color: var(--dark);
+  color: #fff;
+}
+
+/* กล่องนอกเลื่อนซ้ายขวาได้ ถ้าตารางกว้างกว่าจอ */
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 520px; /* แคบกว่านี้ให้เลื่อนดูแทนการบีบคอลัมน์จนอ่านไม่ออก */
+  border-collapse: collapse; /* เส้นขอบเซลล์ติดกัน ไม่เป็นเส้นคู่ */
+  font-size: 14px;
+}
+
+.table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  padding: 6px 8px;
+}
+
+.table td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+  vertical-align: top;
+}
+
+.table .num {
+  text-align: right; /* ตัวเลขชิดขวา เทียบหลักง่าย */
+  white-space: nowrap;
+}
+
+.reason {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ป้ายผลตรวจในตาราง */
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.badge.ok {
+  background: var(--mint-soft);
+  color: var(--mint-dark);
+}
+.badge.warn {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+.badge.bad {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+/* กล่อง error ตอนอ่านยอดไม่ได้ */
+.card.error {
+  border-color: #f2c6c1;
+  background: var(--red-soft);
+}
+
+.card.error ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 14px;
+}
+
+code {
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+/* ---------- ท้ายหน้าสีเข้ม ---------- */
+.footer {
+  background: var(--dark);
+  color: #aeb4b7;
+  text-align: center;
+  font-size: 12px;
+  padding: 18px 16px;
+}
+
+/* ---------- จอเล็ก (มือถือ) ---------- */
+@media (max-width: 560px) {
+  .menu-item {
+    padding: 0 10px; /* เมนูชิดกันขึ้น ให้พอดีจอ */
+  }
+  .logo {
+    letter-spacing: 1px;
+  }
+  /* ยอดรวมเต็มแถว การ์ดสถานะ 3 ใบเรียงข้างล่าง */
+  .stats {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  .stats .total {
+    grid-column: 1 / -1;
+  }
+  .count > span:first-child {
+    font-size: 13px;
+    white-space: nowrap; /* "⚠️ รอตรวจ" ไม่ขึ้นบรรทัดใหม่ */
+  }
+  .cal-day {
+    padding: 3px;
+  }
+  .cal-amount {
+    font-size: 9px;
+  }
+}
