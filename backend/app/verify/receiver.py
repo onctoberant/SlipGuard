@@ -39,8 +39,15 @@ def masked_matches(masked: str | None, real: str | None) -> bool | None:
         return None
     m = _masked(masked)
     r = re.sub(r"\D", "", real)
+    # EasySlip ส่งบัญชีบางแบบมายาวกว่าเลขจริง เช่น "XXXXXXXXXXX1501" (15 ตัว) แต่บัญชีร้าน 10 หลัก
+    # ถ้าส่วนที่เกินด้านหน้าเป็นตัวปิด (x) ทั้งหมด ให้ตัดทิ้งแล้วเทียบเลขท้ายจากขวา
+    if len(m) > len(r):
+        extra = m[: len(m) - len(r)]
+        if set(extra) - {"x"}:      # ส่วนเกินมีตัวเลขจริง = คนละรูปแบบ เทียบไม่ได้
+            return None
+        m = m[len(m) - len(r):]
     visible = [(i, c) for i, c in enumerate(m) if c != "x"]
-    if len(visible) < MIN_VISIBLE_DIGITS or len(m) > len(r):
+    if len(visible) < MIN_VISIBLE_DIGITS:
         return None
     offset = len(r) - len(m)
     return all(r[i + offset] == c for i, c in visible)
