@@ -35,6 +35,7 @@ threshold ทุกตัวจูนบน train/val เท่านั้น �
 from __future__ import annotations
 
 import json
+import logging
 import os
 from dataclasses import dataclass
 from functools import lru_cache
@@ -68,6 +69,8 @@ MIN_CONTENT_BLOCKS = 20 # บล็อกที่มีเนื้อหาน
 # baseline ที่จูนจาก train = 5.2 (ใช้รายงาน A4 ใน ml/l5/runs/ela_baseline.json) แต่จับปลอมไม่ได้เลย
 # → ค่าที่ใช้จริงตอนไม่มี model ตั้ง 12 ไว้ ลดสลิปจริงโดน ⚠️ (ไม่เสีย recall เพราะ 0/34 เท่ากัน)
 ELA_THRESHOLD = 12.0
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------- ELA
@@ -179,12 +182,19 @@ class OnnxTamperModel:
 def default_model() -> OnnxTamperModel | None:
     """โหลด model จาก env TAMPER_MODEL_PATH ครั้งเดียว ถ้าไม่ได้ตั้งหรือโหลดไม่ได้ → ใช้ ELA baseline"""
     path = os.environ.get("TAMPER_MODEL_PATH")
-    if not path or not Path(path).is_file():
+    if not path:
+        logger.info("L5: ไม่ได้ตั้ง TAMPER_MODEL_PATH → ใช้ ELA baseline")
+        return None
+    if not Path(path).is_file():
+        logger.warning("L5: ตั้ง TAMPER_MODEL_PATH=%s แต่ไม่พบไฟล์ → ใช้ ELA แทน", path)
         return None
     try:
-        return OnnxTamperModel(Path(path))
+        model = OnnxTamperModel(Path(path))
     except Exception:  # noqa: BLE001 — model พังต้องไม่ทำให้ทั้งระบบตรวจสลิปพัง
+        logger.warning("L5: โหลด model %s ไม่ได้ → ใช้ ELA แทน", path, exc_info=True)
         return None
+    logger.info("L5: ใช้ model %s", path)
+    return model
 
 
 # ---------------------------------------------------------------- ฟังก์ชันหลัก

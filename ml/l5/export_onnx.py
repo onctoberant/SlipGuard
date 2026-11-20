@@ -9,7 +9,7 @@
     3. ตรวจว่า onnxruntime ให้ผลตรงกับ PyTorch (ต่างไม่เกิน 1e-4)
     4. พิมพ์ขนาดไฟล์ (ใช้รายงานเรื่องต้นทุน/การ deploy)
 
-ไฟล์ .onnx ไม่ commit (อยู่ใน .gitignore) เก็บใน Drive ทีม แล้วตั้ง TAMPER_MODEL_PATH ให้ backend
+ไฟล์ .onnx (≤ 20 MB) commit ที่ backend/app/vision/models/l5_tamper.onnx แล้วตั้ง TAMPER_MODEL_PATH ใน .env (ดู .env.example)
 """
 
 from __future__ import annotations
