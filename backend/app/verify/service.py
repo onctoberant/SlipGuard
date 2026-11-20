@@ -40,6 +40,7 @@ from app.verify.models import Shop, Slip
 from app.verify.receiver import check_receiver
 from app.verify.save import DuplicateAtSave, save_slip
 from app.verify.scoring import decide
+from app.metrics.timing import timed  # ของแอ๊น: จับเวลาแต่ละชั้นแล้วเขียนลง log (ใช้ทำตาราง A6)
 
 USED_BY_SOMEONE_ELSE = "สลิปนี้ถูกใช้ไปแล้ว"
 
@@ -87,12 +88,14 @@ def verify_slip(
     verifier = verifier if verifier is not None else get_verifier()
     now = now or datetime.now(timezone.utc)
 
-    # 1) สลิปซ้ำ: ดูจากตาราง slips ของเราเอง
-    duplicate_layer = check_duplicate(session, slip_data.trans_ref, line_user_id)
+        # 1) สลิปซ้ำ: ดูจากตาราง slips ของเราเอง
+    with timed("L7_duplicate"):
+        duplicate_layer = check_duplicate(session, slip_data.trans_ref, line_user_id)
 
     # 2) ธนาคาร: ถามเฉพาะสลิปที่ยังไม่ซ้ำ
     if duplicate_layer.passed:
-        bank_layer, record = check_bank(verifier, slip_data.qr_payload, slip_data.amount)
+        with timed("L6_bank"):   # ชั้นที่ช้าสุด เพราะเรียก API ผ่านเน็ต
+            bank_layer, record = check_bank(verifier, slip_data.qr_payload, slip_data.amount)
     else:
         bank_layer, record = LayerResult(layer=BANK_LAYER, passed=False, risk=0), None
 
@@ -111,14 +114,16 @@ def verify_slip(
 
     # 3) บัญชีผู้รับ: เทียบได้เฉพาะตอนธนาคารตอบมา
     if record is not None:
-        my_layers.append(check_receiver(shop, record.receiver_account))
+        with timed("L7_account"):
+            my_layers.append(check_receiver(shop, record.receiver_account))
 
     # 4) สลิปเก่า: เวลาจากธนาคารก่อน ไม่มีค่อยใช้เวลาจาก OCR
     if record is not None and record.transferred_at is not None:
         transferred_at = record.transferred_at
     else:
         transferred_at = slip_data.transferred_at
-    my_layers.append(check_slip_age(transferred_at, now))
+    with timed("L7_age"):
+        my_layers.append(check_slip_age(transferred_at, now))
 
     # 5) ตัดสิน
     layers = list(vision_layers) + my_layers
