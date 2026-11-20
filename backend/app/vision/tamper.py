@@ -183,7 +183,7 @@ def default_model() -> OnnxTamperModel | None:
     """โหลด model จาก env TAMPER_MODEL_PATH ครั้งเดียว ถ้าไม่ได้ตั้งหรือโหลดไม่ได้ → ใช้ ELA baseline"""
     path = os.environ.get("TAMPER_MODEL_PATH")
     if not path:
-        logger.info("L5: ไม่ได้ตั้ง TAMPER_MODEL_PATH → ใช้ ELA baseline")
+        logger.warning("L5: ไม่ได้ตั้ง TAMPER_MODEL_PATH → ใช้ ELA baseline")
         return None
     if not Path(path).is_file():
         logger.warning("L5: ตั้ง TAMPER_MODEL_PATH=%s แต่ไม่พบไฟล์ → ใช้ ELA แทน", path)
@@ -193,7 +193,7 @@ def default_model() -> OnnxTamperModel | None:
     except Exception:  # noqa: BLE001 — model พังต้องไม่ทำให้ทั้งระบบตรวจสลิปพัง
         logger.warning("L5: โหลด model %s ไม่ได้ → ใช้ ELA แทน", path, exc_info=True)
         return None
-    logger.info("L5: ใช้ model %s", path)
+    logger.warning("L5: ใช้ model %s", path)
     return model
 
 
