@@ -165,17 +165,17 @@ docker compose run --rm -v "<โฟลเดอร์ชุดข้อมูล
 
 ## 9. เทรน model L5 (ตรวจร่องรอยตัดต่อ) ซ้ำเอง
 
-> ไม่ต้องทำเพื่อรันระบบ — model ที่เทรนแล้วอยู่ใน `backend/app/vision/models/` แล้ว (หรือตั้ง `TAMPER_MODEL_PATH` ชี้ไปยังไฟล์ที่เก็บใน Drive ทีม) · ขั้นนี้สำหรับคนที่อยากเทรนใหม่ให้ได้ผลเดิม
-> รันบนเครื่องตัวเอง (ไม่ใช่ใน docker) · ใช้ CPU ได้ ไม่ต้องมี GPU
+> ไม่ต้องทำเพื่อรันระบบ — model ที่เทรนแล้วอยู่ที่ `backend/app/vision/models/l5_tamper.onnx` แล้ว · ขั้นนี้สำหรับคนที่อยากเทรนใหม่ให้ได้ผลเดิม
+> รันบนเครื่องตัวเอง (ไม่ใช่ใน docker) · ใช้ CPU ได้ ไม่ต้องมี GPU · รายละเอียดการออกแบบและผล: `docs/design/tamper.md`
 
 **9.1 เตรียมข้อมูล (ไม่อยู่ใน git)**
 ดาวน์โหลดโฟลเดอร์ชุดข้อมูลจาก drive ทีม มาไว้**นอกโฟลเดอร์ repo** เช่น `~/slipdata/` ข้างในมี
 ```
 slipdata/
 ├── labels_all.csv     # 443 แถว: file,bank,trans_ref,amount,datetime,split,is_fake,fake_type,source_file
-├── Real/              # สลิปจริง
-├── Fake/              # สลิปปลอมทำมือ
-└── FakeGen/           # สลิปปลอมจากสคริปต์ (backend/scripts/make_fake_slips.py)
+├── Real/              # สลิปจริง 141 รูป
+├── Fake/              # สลิปปลอมทำมือ 20 รูป
+└── FakeGen/           # สลิปปลอมจากสคริปต์ 282 รูป (backend/scripts/make_fake_slips.py)
 ```
 คอลัมน์ `file` เป็นชื่อไฟล์อย่างเดียว สคริปต์หารูปในโฟลเดอร์ย่อยเอง (ชื่อซ้ำกันในหลายโฟลเดอร์ = หยุด)
 
@@ -185,40 +185,46 @@ cd ml/l5
 python3 -m pip install -r requirements.txt
 ```
 
-**9.3 ตั้ง config** — copy `config.yaml` เป็นไฟล์ของตัวเอง (เช่น `my.yaml`, ไม่ต้อง commit) แล้วแก้ 2 บรรทัด
+**9.3 ตั้ง config** — copy `config.yaml` เป็นไฟล์ของตัวเอง (เช่น `my.yaml` · ไม่ต้อง commit) แล้วแก้ 3 บรรทัด
 ```yaml
 data:
   labels: /Users/<ชื่อ>/slipdata/labels_all.csv
   images: /Users/<ชื่อ>/slipdata
+out_dir: /Users/<ชื่อ>/slipdata/runs     # อย่าใช้ /tmp (macOS ล้างตอนรีสตาร์ต)
 ```
-ค่าอื่นใช้ตามเดิม: `input_size [448, 224]`, `epochs 30`, `batch_size 16`, `lr 0.0005`, `seeds [0, 1, 2]`, `max_fpr 0.03`, `resave_real_quality 92`
+ค่าอื่นใช้ตามเดิม: `input_size [448, 224]`, `epochs 30`, `batch_size 16`, `lr 0.0005`, `weight_decay 0.0001`,
+`seeds [0, 1, 2]`, `max_fpr 0.03`, `resave_real_quality 92` (เพิ่มสลิปจริงบันทึก JPEG ซ้ำเป็นตัวควบคุม)
 
 **9.4 รันตามลำดับ (จากโฟลเดอร์ `ml/l5/`)**
 
-| ขั้น | คำสั่ง | ได้อะไร | เวลาโดยประมาณ* |
+| ขั้น | คำสั่ง | ได้อะไร | เวลา* |
 |---|---|---|---|
-| baseline ELA | `python3 ela_baseline.py --config my.yaml` | threshold ELA จาก train + ผลบน val → `runs/ela_baseline.json` | < 1 นาที (~14 วิ) |
-| ablation | `python3 ablation.py --config my.yaml` | เทรน RGB/ELA × seed 0,1,2 → `runs/<input>_seed<seed>/` + ตารางสรุป mean ± sd | [__] นาที |
-| เทรนรอบเดียว | `python3 train.py --config my.yaml --input [ela/rgb] --seed 0` | `runs/<input>_seed0/best.pt` | [__] นาที |
-| export | `python3 export_onnx.py [__ ดู --help]` | ไฟล์ `.onnx` ([__] MB) → copy ไป `backend/app/vision/models/` | < 1 นาที |
-| test (ครั้งเดียว) | `python3 evaluate_test.py [__ ดู --help]` | ผลบน test · **รันครั้งเดียวหลังล็อก model** สคริปต์จะล็อกไม่ให้รันซ้ำ | [__] นาที |
-| เทสต์โค้ด | `python3 -m pytest tests -q` | 11 passed | < 1 นาที (~2.3 วิ) |
+| เทสต์โค้ด | `python3 -m pytest tests -q` | 11 passed | ~2 วินาที |
+| baseline ELA | `python3 ela_baseline.py --config my.yaml` | threshold ELA จาก train + ผลบน val → `<out_dir>/ela_baseline.json` | ~14 วินาที |
+| ablation | `python3 ablation.py --config my.yaml` | เทรน RGB/ELA × seed 0,1,2 → `<out_dir>/<input>_seed<seed>/` (`best.pt`, `metrics.json`, `history.csv`) + ตารางสรุป mean ± sd + รอบที่แนะนำให้ export | (28.2 นาที) |
+| เทรนรอบเดียว | `python3 train.py --config my.yaml --input ela --seed 2` | `<out_dir>/ela_seed2/best.pt` | 28.2 นาที (เฉลี่ย ~29.6 นาที) |
+| export | `python3 export_onnx.py --run <out_dir>/ela_seed2 --out ../../backend/app/vision/models/l5_tamper.onnx` | ไฟล์ ONNX 6.09 MB + ฝัง threshold/ขนาดรูปใน metadata + เช็กว่าตรงกับ PyTorch | < 1 นาที |
+| test (ครั้งเดียว) | `python3 evaluate_test.py --config my.yaml --model ../../backend/app/vision/models/l5_tamper.onnx --final` | `test_report.md` + `test_errors.csv` · สร้างไฟล์ล็อก `TEST_DONE.json` รันซ้ำไม่ได้ (ต้องใส่ `--rerun-reason`) | ~10 วินาที |
 
-\* วัดบน Apple M2 , RAM 8 GB, ไม่ใช้ GPU
+\* วัดบน Apple M2 (MacBook Air), RAM 8 GB, ไม่ใช้ GPU
 
-**9.5 ผลที่ควรได้ (val)**
+**9.5 ผลที่ควรได้**
 
-| | recall @ FPR ≤ 3% | AUC |
+val (mean ± sd, 3 seeds):
+
+| | AUC | จับปลอมได้ @ FPR ≤ 3% |
 |---|---|---|
-| ELA baseline | 0/34 | [__] |
-| CNN + RGB (mean ± sd) | [__] | [__] |
-| CNN + ELA (mean ± sd) | [__] | [__] |
+| ELA baseline (ไม่เทรน) | — | 0/34 |
+| CNN + RGB | 0.939 ± 0.024 | 0.814 ± 0.045 |
+| CNN + ELA | 0.960 ± 0.013 | 0.853 ± 0.078 |
+
+test (`ela_seed2`, รันครั้งเดียว): จับปลอม 31/36 = 86% · สลิปจริงเตือนผิด 0/18 · สลิปจริงบันทึกซ้ำเตือนผิด 7/18 · ELA baseline 0/36
 
 seed เดียวกัน + CPU → ได้ผลเดิม (ต่างเล็กน้อยได้ถ้าเครื่อง/เวอร์ชัน PyTorch ต่างกัน)
 
-**9.6 ใช้ model ที่เทรนเองในระบบ**
-- วางไฟล์ไว้ที่ `backend/app/vision/models/` (path ที่ `default_model()` อ่าน) หรือชี้ด้วย env `TAMPER_MODEL_PATH`
-- `docker compose up -d --build` · ถ้าโหลด model ไม่ได้ ระบบจะ log warning แล้วถอยไปใช้ ELA (ไม่ล่ม)
+**9.6 ใช้ model ในระบบ**
+- `.env` ต้องมีบรรทัด `TAMPER_MODEL_PATH=/app/app/vision/models/l5_tamper.onnx` (ดู `.env.example`) แล้ว `docker compose up -d --build`
+- ไม่ได้ตั้ง → L5 ใช้ ELA (log บอก "ไม่ได้ตั้ง TAMPER_MODEL_PATH") · ตั้งแล้วโหลดไม่ได้ → log warning แล้วใช้ ELA (ไม่ล่ม)
+- เช็กว่าใช้ model จริง: ดู log ของ api ต้องมี `L5: ใช้ model ...`
 
-**ห้าม commit:** รูปสลิป, `labels_all.csv`, `runs/`, config ที่มี path ของเครื่องตัวเอง
-
+**ห้าม commit:** รูปสลิป, `labels_all.csv`, `runs/` (ผลเทรน/test), config ที่มี path ของเครื่องตัวเอง
