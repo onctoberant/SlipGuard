@@ -98,12 +98,12 @@ cp .env.example .env        # Windows (cmd): copy .env.example .env
 | `SHOP_RECEIVER_ACCOUNT`, `SHOP_PROMPTPAY_ID` | บัญชี/พร้อมเพย์รับเงินตอน demo (ใช้เช็กว่าโอนเข้าบัญชีร้านจริง) · ไม่ใส่ทั้งคู่ = ⚠️ "ร้านยังไม่ได้ตั้งบัญชีรับเงิน" |
 | `SHOP_RECEIVER_NAME` | ชื่อบัญชีรับเงินของร้าน (ไม่บังคับ · เก็บลงฐานข้อมูล การเช็กบัญชีผู้รับใช้เลขบัญชี/พร้อมเพย์ด้านบน) |
 | `SHOP_MERCHANT_USER_ID` | LINE userId ของแม่ค้า (รับแจ้งเตือนสลิป ⚠️/❌) |
-| `TAMPER_MODEL_PATH` | model L5 ของชิชา: `TAMPER_MODEL_PATH=/app/models/l5_tamper.onnx` (ดูวิธีวางไฟล์ด้านล่าง) · **ไม่ใส่ = L5 ใช้ ELA baseline แทน model โดยไม่มี error** |
+| `TAMPER_MODEL_PATH` | model L5 ของชิชา: `/app/app/vision/models/l5_tamper.onnx` (ใส่ไว้ใน `.env.example` แล้ว copy มาก็ได้เลย) · **ไม่ใส่ = L5 ใช้ ELA baseline แทน model โดยไม่มี error** |
 | `POSTGRES_PORT`, `API_PORT`, `FRONTEND_PORT` | ไม่ต้องใส่ ยกเว้น port ชน (ดู "รันไม่ขึ้น") |
 
-**model L5 (`.onnx`) ไม่อยู่ใน git** (ไฟล์ model เก็บใน drive ทีม): ดาวน์โหลด `l5_tamper.onnx` มาไว้ที่ `backend/models/l5_tamper.onnx`
-(โฟลเดอร์ `backend/` ถูก mount เข้า container เป็น `/app` อยู่แล้ว ไม่ต้องแก้ `docker-compose.yml` · `*.onnx` อยู่ใน `.gitignore` แล้ว ไม่เผลอ commit)
-เช็กว่าโหลด model ได้จริง (ต้องขึ้น `model OK`):
+**model L5 (`.onnx`) อยู่ใน git แล้ว** ที่ `backend/app/vision/models/l5_tamper.onnx` (ทีมตกลง 19 พ.ย.: model ≤ 20 MB commit ได้ จะได้รันจากเครื่องเปล่าได้เลย)
+โฟลเดอร์ `backend/` ถูก mount เข้า container เป็น `/app` → ใน container ไฟล์อยู่ที่ `/app/app/vision/models/l5_tamper.onnx` ไม่ต้องแก้ `docker-compose.yml`
+`default_model()` ไม่หาไฟล์เอง ต้องตั้ง `TAMPER_MODEL_PATH` เสมอ · เช็กว่าโหลด model ได้จริง (ต้องขึ้น `model OK`):
 
 ```bash
 docker compose run --rm api python -c "from app.vision.tamper import default_model; print('model OK' if default_model() else 'ไม่มี model → ใช้ ELA')"

@@ -7,5 +7,3 @@ node_modules/
 .next/
 .DS_Store
 eval_out/
-# model L5 เก็บใน drive ทีม ไม่ลง git
-*.onnx
