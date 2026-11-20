@@ -75,7 +75,8 @@ def run_pipeline(image: ImageInput) -> tuple[SlipData, list[LayerResult]]:
     layers = [l1, l2, l3]
 
     if check_tamper is not None:
-        # ส่งไฟล์ต้นฉบับ (bytes) ให้ L5 เพราะ ELA ต้องใช้ไฟล์ JPEG เดิม ไม่ใช่รูปที่ decode แล้ว
+        # ส่งไฟล์ต้นฉบับ (bytes) ให้ L5 เปิดเองตามวิธีที่ L5 ต้องการ: ข้อมูลครบที่สุด (เช่นค่าการบีบอัด JPEG เดิม
+        # ที่หายไปหลัง decode) และ L5 ไม่ผูกกับวิธีเปิดรูปของ L1 · ตอนนี้ ELA ของชิชาเปิดรูปแล้ว save JPEG ซ้ำเทียบพิกเซล
         layers.append(_run_tamper(image))
 
     return merge_slip_data(from_qr, from_ocr), layers

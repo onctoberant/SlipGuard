@@ -10,6 +10,9 @@
     docker compose run --rm -v "<โฟลเดอร์สลิป>:/data" api \
         python scripts/eval_vision.py --labels /data/labels.csv --images /data/images
 
+รูปอยู่ในโฟลเดอร์ย่อยได้ (เช่น <โฟลเดอร์สลิป>/Real/, Fake/) สคริปต์หาจากชื่อไฟล์ให้เอง
+→ ชี้ --images ไปที่โฟลเดอร์บนสุด เช่น --labels /data/labels_all.csv --images /data
+
 รูปแบบ labels.csv (หัวคอลัมน์ต้องตรง, ช่องที่ไม่รู้เว้นว่างได้):
 
     file,bank,trans_ref,amount,datetime,split,is_fake,fake_type,source_file
@@ -137,6 +140,35 @@ def load_labels(path: Path) -> list[Label]:
     return labels
 
 
+# ---------------------------------------------------------------- หารูป
+
+
+def build_image_index(images: Path) -> dict[str, Path | None]:
+    """หารูปทุกไฟล์ในโฟลเดอร์ รวมโฟลเดอร์ย่อย → {ชื่อไฟล์: path}
+
+    labels_all.csv ใน drive ทีมเก็บแค่ชื่อไฟล์ แต่รูปอยู่ในโฟลเดอร์ย่อย (Real/, Fake/, train/val/test)
+    ชื่อไฟล์เดียวกันอยู่หลายโฟลเดอร์ = ไม่รู้ว่าใบไหน → เก็บเป็น None แล้วรายงานว่า "ชื่อไฟล์ซ้ำ" (ไม่เดา กันวัดผิดรูป)
+    """
+    index: dict[str, Path | None] = {}
+    for path in sorted(images.rglob("*")):
+        if path.is_file():
+            index[path.name] = None if path.name in index else path
+    return index
+
+
+def find_image(images: Path, file: str, index: dict[str, Path | None]) -> tuple[Path | None, str]:
+    """คืน (path, error): ลอง <images>/<file> ตรงๆ ก่อน ไม่เจอค่อยหาจากชื่อไฟล์ในโฟลเดอร์ย่อย"""
+    direct = images / file
+    if direct.is_file():
+        return direct, ""
+    name = Path(file).name
+    if name not in index:
+        return None, "ไม่พบไฟล์"
+    if index[name] is None:
+        return None, "ชื่อไฟล์ซ้ำหลายโฟลเดอร์ (ใส่ path ย่อยในช่อง file เช่น Real/a.jpg)"
+    return index[name], ""
+
+
 # ---------------------------------------------------------------- run
 
 
@@ -158,11 +190,10 @@ class Row:
     checks: dict[str, bool | None] = field(default_factory=dict)
 
 
-def evaluate_one(label: Label, images: Path) -> Row:
+def evaluate_one(label: Label, images: Path, index: dict[str, Path | None] | None = None) -> Row:
     row = Row(label)
-    path = images / label.file
-    if not path.is_file():
-        row.error = "ไม่พบไฟล์"
+    path, row.error = find_image(images, label.file, index or {})
+    if path is None:
         return row
     data = path.read_bytes()
 
@@ -322,9 +353,10 @@ def main(argv: list[str] | None = None) -> int:
     if not chosen:
         raise SystemExit(f"ไม่มีรูปใน split '{args.split}'")
 
+    index = build_image_index(args.images)  # รูปอยู่ในโฟลเดอร์ย่อยก็หาเจอ (เช่น Real/, Fake/)
     rows = []
     for i, lb in enumerate(chosen, 1):
-        rows.append(evaluate_one(lb, args.images))
+        rows.append(evaluate_one(lb, args.images, index))
         print(f"\r{i}/{len(chosen)}", end="", file=sys.stderr, flush=True)
     print(file=sys.stderr)
 

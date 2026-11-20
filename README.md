@@ -38,6 +38,8 @@ frontend/           Next.js หน้าสรุปยอด                   
 
 ## 2. ดึงโค้ด
 
+> repo เป็น **private**: ต้องได้รับคำเชิญเข้า repo (กด Accept ในอีเมล/หน้า GitHub ก่อน) และล็อกอินบัญชี GitHub ใน GitHub Desktop (**File → Options → Accounts**) ไม่งั้น clone จะขึ้น `Repository not found`
+
 GitHub Desktop: **File → Clone repository → URL** ใส่ `https://github.com/realwee/ProjectCP463` → Clone
 หรือ terminal:
 
@@ -57,6 +59,7 @@ docker compose up --build
 - ครั้งแรกใช้เวลา 5–15 นาที (โหลด Postgres, Redis, Python, Node, Tesseract)
 - พร้อมเมื่อเห็น `api-1 | ... Application startup complete.` และ `frontend-1 | ... Ready`
 - ไม่ต้องมีไฟล์ `.env` ก็รันได้ (ใช้ค่า default สำหรับเครื่อง dev)
+- **log วิ่งไม่หยุดเป็นเรื่องปกติ** (healthcheck พิมพ์ `GET /healthz 200 OK` ทุกไม่กี่วินาที) ไม่ต้องรอให้หยุด ไปข้อ 4 ได้เลย · หรือรันแบบเบื้องหลัง `docker compose up --build -d` แล้วดูสถานะด้วย `docker compose ps` (ขึ้น `healthy` = พร้อม)
 
 ## 4. เช็กว่าใช้ได้
 
@@ -68,7 +71,7 @@ docker compose up --build
 
 ## 5. รันเทสต์
 
-เปิด terminal อีกหน้าต่าง (ระบบยังรันอยู่ก็ได้):
+เปิด terminal อีกหน้าต่าง**ที่โฟลเดอร์ repo** (GitHub Desktop → **Repository → Open in Command Prompt** แบบเดียวกับข้อ 2) ระบบยังรันอยู่ก็ได้:
 
 ```bash
 docker compose run --rm api pytest -q
@@ -92,9 +95,19 @@ cp .env.example .env        # Windows (cmd): copy .env.example .env
 | `SLIP_API_URL`, `SLIP_API_KEY` | API ตรวจสลิป (L6): `SLIP_API_URL=https://api.easyslip.com/v2/verify/bank`, `SLIP_API_KEY=<key>` · **ไม่ใส่ = ระบบไม่ให้ ✅ เลย (สูงสุด ⚠️)** |
 | `SHOP_ID`, `SHOP_NAME` | ร้านทดสอบ (`SHOP_ID=shop-1`) |
 | `SHOP_LINE_DESTINATION` | bot user ID ของ OA (ขึ้นต้น `U` ยาว 33 ตัว) ใช้หาร้านจาก webhook |
-| `SHOP_RECEIVER_ACCOUNT`, `SHOP_PROMPTPAY_ID` | บัญชี/พร้อมเพย์รับเงินตอน demo (ใช้เช็กว่าโอนเข้าบัญชีร้านจริง) |
+| `SHOP_RECEIVER_ACCOUNT`, `SHOP_PROMPTPAY_ID` | บัญชี/พร้อมเพย์รับเงินตอน demo (ใช้เช็กว่าโอนเข้าบัญชีร้านจริง) · ไม่ใส่ทั้งคู่ = ⚠️ "ร้านยังไม่ได้ตั้งบัญชีรับเงิน" |
+| `SHOP_RECEIVER_NAME` | ชื่อบัญชีรับเงินของร้าน (ไม่บังคับ · เก็บลงฐานข้อมูล การเช็กบัญชีผู้รับใช้เลขบัญชี/พร้อมเพย์ด้านบน) |
 | `SHOP_MERCHANT_USER_ID` | LINE userId ของแม่ค้า (รับแจ้งเตือนสลิป ⚠️/❌) |
+| `TAMPER_MODEL_PATH` | model L5 ของชิชา: `/app/app/vision/models/l5_tamper.onnx` (ใส่ไว้ใน `.env.example` แล้ว copy มาก็ได้เลย) · **ไม่ใส่ = L5 ใช้ ELA baseline แทน model โดยไม่มี error** |
 | `POSTGRES_PORT`, `API_PORT`, `FRONTEND_PORT` | ไม่ต้องใส่ ยกเว้น port ชน (ดู "รันไม่ขึ้น") |
+
+**model L5 (`.onnx`) อยู่ใน git แล้ว** ที่ `backend/app/vision/models/l5_tamper.onnx` (ทีมตกลง 19 พ.ย.: model ≤ 20 MB commit ได้ จะได้รันจากเครื่องเปล่าได้เลย)
+โฟลเดอร์ `backend/` ถูก mount เข้า container เป็น `/app` → ใน container ไฟล์อยู่ที่ `/app/app/vision/models/l5_tamper.onnx` ไม่ต้องแก้ `docker-compose.yml`
+`default_model()` ไม่หาไฟล์เอง ต้องตั้ง `TAMPER_MODEL_PATH` เสมอ · เช็กว่าโหลด model ได้จริง (ต้องขึ้น `model OK`):
+
+```bash
+docker compose run --rm api python -c "from app.vision.tamper import default_model; print('model OK' if default_model() else 'ไม่มี model → ใช้ ELA')"
+```
 
 แก้ `.env` แล้วต้องสร้าง container ใหม่ให้อ่านค่าใหม่:
 
@@ -144,6 +157,7 @@ docker compose run --rm -v "<โฟลเดอร์ชุดข้อมูล
 ```
 
 - Windows ตัวอย่าง path: `-v "G:\My Drive\SlipGuard\dataset:/data"`
+- รูปอยู่ในโฟลเดอร์ย่อยได้ (เช่นชุดใน drive ทีม: `labels_all.csv` + `Real/` + `Fake/`) สคริปต์หาจากชื่อไฟล์ให้เอง → ชี้ `--images` ไปที่โฟลเดอร์บนสุด: `--labels /data/labels_all.csv --images /data`
 - ผลอยู่ที่ `backend/eval_out/summary.md` (ตารางแยกธนาคาร + เวลาต่อรูป) และ `per_image.csv` (รายรูป)
 - `eval_out/` อยู่ใน `.gitignore` แล้ว **ห้าม commit** เพราะมีเลขอ้างอิงและยอดเงินของคนจริง
 - กัน leakage: ปรับกฎ OCR โดยดูแค่ train / val ใช้ `--split test --final` ครั้งเดียวตอนทำรายงาน
@@ -159,7 +173,7 @@ docker compose run --rm -v "<โฟลเดอร์ชุดข้อมูล
 - เปิดระบบแบบเบื้องหลัง: `docker compose up -d` · ดู log: `docker compose logs -f api`
 - หยุด: `Ctrl+C` แล้ว `docker compose down` (ข้อมูลใน DB ยังอยู่ ถ้าอยากล้าง DB ใช้ `docker compose down -v`)
 - แก้โค้ดใน `backend/` หรือ `frontend/` แล้ว reload เองอัตโนมัติ ไม่ต้อง build ใหม่
-- ต้อง build ใหม่ (`docker compose up --build`) เมื่อแก้ `requirements.txt`, `Dockerfile` หรือ `package.json`
+- ต้อง build ใหม่ (`docker compose up --build`) เมื่อแก้ `requirements.txt`, `Dockerfile` หรือ `package.json` (รวมถึงตอน pull ของคนอื่นที่แก้ไฟล์เหล่านี้ เช่น L5 เพิ่ม `onnxruntime`) · อาการ: `ModuleNotFoundError` ตอนรัน
 - ถ้าแก้ `package.json` แล้วยังหา package ไม่เจอ ใช้ `docker compose up --build -V`
 
 ## รันไม่ขึ้น
