@@ -49,8 +49,10 @@ pip install -r requirements.txt
 
 ## 9.5 นำไปใช้ใน backend
 
-1. เก็บ `l5_tamper.onnx` ใน Drive ทีม (ไม่ commit) แล้ว mount เข้า container
-2. ตั้ง `TAMPER_MODEL_PATH=/models/l5_tamper.onnx` และเพิ่ม `onnxruntime` ใน `backend/requirements.txt`
+1. copy `runs/l5_tamper.onnx` ไปไว้ที่ `backend/app/vision/models/l5_tamper.onnx` แล้ว **commit** (ทีมตกลง 19 พ.ย.: model ≤ 20 MB commit ได้ จะได้รันจากเครื่องเปล่าได้เลย · ไฟล์นี้ 6.1 MB)
+   - `ml/.gitignore` กัน `*.onnx` เฉพาะใน `ml/` (ไฟล์ใน `runs/`) ไม่กระทบ `backend/`
+2. ตั้ง `TAMPER_MODEL_PATH=/app/app/vision/models/l5_tamper.onnx` ใน `.env` (มีใน `.env.example` แล้ว) · `onnxruntime` อยู่ใน `backend/requirements.txt` แล้ว
+   - เทสต์ไม่ใช้ model จริง: `backend/tests/conftest.py` ล้าง env นี้ก่อนทุกเทสต์
 3. ไม่ตั้ง / โหลดไม่ได้ → `check_tamper()` ใช้ ELA baseline อัตโนมัติ (ระบบไม่พัง)
 4. **กฎทีม:** ถ้าผลบน val ยังไม่ผ่านเป้า "ผิดรวม ≤ 3%" risk ของ L5 สูงสุด 40 (⚠️) — คุมด้วย `MAX_RISK` ใน `tamper.py`
 
