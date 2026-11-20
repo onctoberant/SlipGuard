@@ -8,8 +8,9 @@ import pytest
 from app.core.contracts import LayerResult, SlipData, Verdict
 from app.verify.age import BANGKOK
 from app.verify.bank import BankNotFound
-from app.verify.evaluate import (CONFIGS, ImageResult, LabelBankVerifier, build_summary, judge,
-                                 load_labels, main, percentile, received_time, wilson)
+from app.verify.evaluate import (CONFIGS, ImageResult, LabelBankVerifier, build_image_index,
+                                 build_summary, find_image, judge, load_labels, main, percentile,
+                                 received_time, wilson)
 
 HEADER = "file,bank,trans_ref,amount,datetime,split,is_fake,fake_type,source_file\n"
 LABELS = HEADER + (
@@ -100,3 +101,13 @@ def test_test_split_requires_final(tmp_path, rows):
     path = tmp_path / "labels.csv"
     path.write_text(LABELS, encoding="utf-8-sig")
     assert main(["--labels", str(path), "--images", str(tmp_path), "--split", "test"]) == 1
+
+
+
+def test_find_image_in_subfolder(tmp_path):
+    # labels มีแค่ชื่อไฟล์ แต่รูปอยู่ใน Real/ → ต้องหาเจอ
+    (tmp_path / "Real").mkdir()
+    (tmp_path / "Real" / "a.jpg").write_bytes(b"x")
+    index = build_image_index(tmp_path)
+    assert find_image(tmp_path, "a.jpg", index) == tmp_path / "Real" / "a.jpg"
+    assert find_image(tmp_path, "missing.jpg", index) == tmp_path / "missing.jpg"
