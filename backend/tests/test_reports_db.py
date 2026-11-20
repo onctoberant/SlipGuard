@@ -158,3 +158,19 @@ def test_seed_demo_is_repeatable_and_keeps_real_slips(session):
     seed(session, "shop-1", days=10, clear_only=True)
     assert _count(session) == 1
     assert not session.scalar(select(Slip).where(Slip.line_message_id.like(f"{DEMO_PREFIX}%")))
+
+
+def test_line_summary_command_reads_real_db(session):
+    """คำสั่ง "ยอดวันนี้" ใน LINE (webhook.summary_text ของแพรว) ต้องเรียก summarize() ของแอ๊นได้จริง
+
+    กันพังซ้ำแบบเดิม: webhook เคย import summarize จาก app.api.summary (ไฟล์ผิด)
+    → except กลืน error เงียบ → แม่ค้าได้ "ยังดูยอดไม่ได้" ทุกครั้ง
+    เทสต์ของ webhook ใช้ summary_text ปลอม จึงจับไม่ได้ เทสต์นี้ใช้ตาราง slips จริง (SQLite)
+    """
+    from app.line import webhook  # import ในเทสต์ จะได้ไม่โหลด LINE/vision ตอนเทสต์อื่นในไฟล์นี้
+
+    add(session, amount="350.00", at=datetime.now(UTC))  # สลิปผ่าน 1 ใบ เวลาตอนนี้ (= วันนี้)
+
+    text = webhook.summary_text(session, "shop-1", "day")
+    assert "ยังดูยอดไม่ได้" not in text  # ไม่ตกไปทาง except
+    assert "฿350.00 จาก 1 สลิปที่ผ่าน" in text

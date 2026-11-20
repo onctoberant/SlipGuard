@@ -27,15 +27,22 @@ from collections.abc import Iterable
 
 # หาบรรทัดแบบ "TIMING layer=L2_qr ms=12.4" (มีข้อความอื่นนำหน้าได้ เช่น prefix ของ docker)
 LINE_RE = re.compile(r"TIMING layer=(\S+) ms=([0-9.]+)")
+# บรรทัดเวลารวมจาก webhook ของแพรว: "slip_timing message_id=... verdict=passed total_ms=1234"
+# = ตั้งแต่เริ่มทำงานกับรูปจนตอบลูกค้า → นับเป็นชั้นชื่อ "total" (ตัวเลขที่เทียบกับเป้า A1 ≤ 5 วินาที p95)
+TOTAL_RE = re.compile(r"slip_timing .*total_ms=([0-9.]+)")
 
 
 def parse(lines: Iterable[str]) -> dict[str, list[float]]:
-    """อ่าน log ทีละบรรทัด → {ชื่อชั้น: [เวลา ms, ...]} (บรรทัดอื่นข้ามไป)"""
+    """อ่าน log ทีละบรรทัด → {ชื่อชั้น: [เวลา ms, ...]} (บรรทัด TIMING + slip_timing ของแพรว, บรรทัดอื่นข้าม)"""
     result: dict[str, list[float]] = defaultdict(list)  # ชั้นที่ยังไม่มีจะได้ list ว่างอัตโนมัติ
     for line in lines:
         m = LINE_RE.search(line)
         if m:
             result[m.group(1)].append(float(m.group(2)))
+            continue
+        t = TOTAL_RE.search(line)  # ไม่ใช่ TIMING ลองดูว่าเป็นเวลารวมของ webhook ไหม
+        if t:
+            result["total"].append(float(t.group(1)))
     return dict(result)
 
 

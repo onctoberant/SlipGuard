@@ -44,6 +44,16 @@ def test_parse_ignores_other_lines_and_docker_prefix():
     assert parse(lines) == {"L2_qr": [12.5, 7.5], "L3_ocr": [820.0]}
 
 
+def test_parse_reads_total_time_from_line_webhook():
+    # รูปแบบ log เวลารวมใน webhook ของแพรว (logger.info("slip_timing message_id=%s verdict=%s total_ms=%.0f"))
+    lines = [
+        "INFO:     slip_timing message_id=468789577898262530 verdict=passed total_ms=1840",
+        "api-1  | INFO:     slip_timing message_id=1 verdict=failed total_ms=2310",
+        "TIMING layer=L2_qr ms=9.0",
+    ]
+    assert parse(lines) == {"total": [1840.0, 2310.0], "L2_qr": [9.0]}
+
+
 def test_percentile_nearest_rank():
     values = list(range(1, 21))  # 1..20
     assert percentile(values, 50) == 10  # ตัวที่ ceil(0.5×20) = 10
