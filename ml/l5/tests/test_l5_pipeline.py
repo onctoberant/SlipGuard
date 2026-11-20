@@ -72,9 +72,9 @@ def dataset(tmp_path: Path) -> dict:
         save_jpg(root / "Fake_gen" / f"fake_{split}_gen.jpg", edited, 92)
         save_jpg(root / "Fake" / f"fake_{split}_hand.jpg", edited, 95)
         rows.append(dict(file=f"fake_{split}_gen.jpg", bank="KBANK", split=split, is_fake=1,
-                         fake_type="amount", source_file=src))
+                         fake_type="edit_amount", source_file=src))
         rows.append(dict(file=f"fake_{split}_hand.jpg", bank="KBANK", split=split, is_fake=1,
-                         fake_type="manual", source_file=""))
+                         fake_type="copy_move", source_file=""))
     labels = root / "labels_all.csv"
     write_labels(labels, rows)
     common._image_index.cache_clear()
