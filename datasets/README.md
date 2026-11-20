@@ -43,12 +43,10 @@ file,bank,trans_ref,amount,datetime,split,is_fake,fake_type,source_file
 | `fake_type` | ประเภทการปลอม (เฉพาะ `is_fake=1`): `edit_amount` แก้ยอด, `edit_name` แก้ชื่อ, `edit_datetime` แก้วันเวลา, `edit_qr` แก้/เปลี่ยน QR, `copy_move` ลอกส่วนในรูปเดียวกันมาแปะทับ, `splice` เอาส่วนจากสลิปอื่นมาแปะ | `edit_amount` |
 | `source_file` | ชื่อไฟล์สลิปจริงที่ใช้เป็นต้นฉบับในการทำสลิปปลอม (เฉพาะ `is_fake=1`) | `kbank_example_001.jpg` |
 
-เพื่อให้วัดได้ว่าระบบจับความไม่ตรงกันได้หรือไม่
-
 ### กติกา label ของสลิปปลอม
-- `bank` / `trans_ref` / `amount` / `datetime` = ค่าของธุรกรรมจริง (ค่าของ `source_file`) ไม่ใช่ค่าที่ถูกแก้บนรูป
+- `bank` / `trans_ref` / `amount` / `datetime` = ค่าของธุรกรรมจริง (ค่าของ `source_file`) ไม่ใช่ค่าที่ถูกแก้บนรูป เพื่อให้วัดได้ว่าระบบจับความไม่ตรงกันได้หรือไม่
 - ค่าที่ถูกแก้บนรูปเก็บแยก: `fake_log.csv` (สลิปปลอมจากสคริปต์) และ `handmade_log.csv` (สลิปปลอมทำมือ) อยู่ใน drive ทีม ไม่ลง git
-- `fake_log.csv` และ `handmade_log.csv` ใช้คอลัมน์เดียวกัน: `file,source_file,fake_type,status,detail` · `status` = `ok` / `skip` · `detail` = สิ่งที่แก้บนรูป เช่น `amount 213.00 -> 82.00` · `handmade_log.csv` สร้างแล้ว (ชิชา 20 พ.ย., 20 แถว) ไม่ต้องทำใหม่
+- `fake_log.csv` และ `handmade_log.csv` ใช้คอลัมน์เดียวกัน: `file,source_file,fake_type,status,detail` · `status` = `ok` / `skip` · `detail` = สิ่งที่แก้บนรูป เช่น `amount 1250.00 -> 12500.00` · `handmade_log.csv` สร้างแล้ว (ชิชา 20 พ.ย., 20 แถว) ไม่ต้องทำใหม่
 - สลิปปลอมอยู่ split เดียวกับ `source_file` เสมอ
 - การวัดอัตราอ่าน OCR/QR ให้ใช้สลิปจริง (`is_fake=0`) เท่านั้น
 
