@@ -162,39 +162,63 @@ docker compose run --rm -v "<โฟลเดอร์ชุดข้อมูล
 - `eval_out/` อยู่ใน `.gitignore` แล้ว **ห้าม commit** เพราะมีเลขอ้างอิงและยอดเงินของคนจริง
 - กัน leakage: ปรับกฎ OCR โดยดูแค่ train / val ใช้ `--split test --final` ครั้งเดียวตอนทำรายงาน
 
-## 9. เทรน model L5 (จับร่องรอยตัดต่อ)
 
-> ⏳ **ชิชาเขียน:** คำสั่งเทรน, ไฟล์ config, seed ที่ใช้, เวลาเทรนโดยประมาณ, ผลที่ควรได้ (ให้รันซ้ำแล้วได้ตัวเลขใกล้เดิม)
+## 9. เทรน model L5 (ตรวจร่องรอยตัดต่อ) ซ้ำเอง
 
----
+> ไม่ต้องทำเพื่อรันระบบ — model ที่เทรนแล้วอยู่ใน `backend/app/vision/models/` แล้ว (หรือตั้ง `TAMPER_MODEL_PATH` ชี้ไปยังไฟล์ที่เก็บใน Drive ทีม) · ขั้นนี้สำหรับคนที่อยากเทรนใหม่ให้ได้ผลเดิม
+> รันบนเครื่องตัวเอง (ไม่ใช่ใน docker) · ใช้ CPU ได้ ไม่ต้องมี GPU
 
-## ใช้งานประจำวัน
+**9.1 เตรียมข้อมูล (ไม่อยู่ใน git)**
+ดาวน์โหลดโฟลเดอร์ชุดข้อมูลจาก drive ทีม มาไว้**นอกโฟลเดอร์ repo** เช่น `~/slipdata/` ข้างในมี
+```
+slipdata/
+├── labels_all.csv     # 443 แถว: file,bank,trans_ref,amount,datetime,split,is_fake,fake_type,source_file
+├── Real/              # สลิปจริง
+├── Fake/              # สลิปปลอมทำมือ
+└── FakeGen/           # สลิปปลอมจากสคริปต์ (backend/scripts/make_fake_slips.py)
+```
+คอลัมน์ `file` เป็นชื่อไฟล์อย่างเดียว สคริปต์หารูปในโฟลเดอร์ย่อยเอง (ชื่อซ้ำกันในหลายโฟลเดอร์ = หยุด)
 
-- เปิดระบบแบบเบื้องหลัง: `docker compose up -d` · ดู log: `docker compose logs -f api`
-- หยุด: `Ctrl+C` แล้ว `docker compose down` (ข้อมูลใน DB ยังอยู่ ถ้าอยากล้าง DB ใช้ `docker compose down -v`)
-- แก้โค้ดใน `backend/` หรือ `frontend/` แล้ว reload เองอัตโนมัติ ไม่ต้อง build ใหม่
-- ต้อง build ใหม่ (`docker compose up --build`) เมื่อแก้ `requirements.txt`, `Dockerfile` หรือ `package.json` (รวมถึงตอน pull ของคนอื่นที่แก้ไฟล์เหล่านี้ เช่น L5 เพิ่ม `onnxruntime`) · อาการ: `ModuleNotFoundError` ตอนรัน
-- ถ้าแก้ `package.json` แล้วยังหา package ไม่เจอ ใช้ `docker compose up --build -V`
-
-## รันไม่ขึ้น
-
-| อาการ | แก้ |
-|---|---|
-| `port is already allocated` / `5432` ชน | เครื่องมี Postgres อยู่แล้ว ใส่ `POSTGRES_PORT=5433` ใน `.env` (ทำนองเดียวกัน `API_PORT`, `FRONTEND_PORT`) |
-| `env_file ... must be a string` / `required` ไม่รู้จัก | Docker Compose เก่าเกิน อัปเดต Docker Desktop |
-| `Cannot connect to the Docker daemon` / `error during connect` | ยังไม่ได้เปิด Docker Desktop หรือยังไม่ขึ้น Engine running |
-| build เสร็จแล้วขึ้น `context canceled` / เปิดลิงก์ไม่ได้ | container สร้างแล้วแต่ยังไม่ start (เจอบ่อยครั้งแรก) รัน `docker compose up -d` แล้วเช็กด้วย `docker compose ps -a` |
-| แก้โค้ดแล้วไม่ reload | ดู log ว่ามี error ไหม ถ้าไม่มี ลอง `docker compose restart api` |
-| หน้าเว็บขึ้น "ยังเชื่อมต่อ API ไม่ได้" | เปิด http://localhost:8000/healthz ดูว่า API ขึ้นไหม แล้วดู `docker compose logs api` |
-| clone แล้วขึ้น `Repository not found` | repo เป็น private Git ไม่รู้ว่าเป็นบัญชีไหน → `git clone https://<username>@github.com/realwee/ProjectCP463.git` หรือลบ `git:https://github.com` ใน Windows Credential Manager แล้วลองใหม่ |
-| `OCR ใช้งานไม่ได้` ตอนรัน eval | รันนอก docker แต่เครื่องไม่มี Tesseract ภาษาไทย → รันผ่าน `docker compose run` ตามข้อ 8 |
-
-## รันเทสต์ backend นอก docker (ไม่บังคับ)
-
-```bash
-cd backend
-pip install -r requirements.txt
-pytest
+**9.2 ติดตั้ง**
+```
+cd ml/l5
+python3 -m pip install -r requirements.txt
 ```
 
-วิธีแบ่งงานและ push ดูที่ `CONTRIBUTING.md`
+**9.3 ตั้ง config** — copy `config.yaml` เป็นไฟล์ของตัวเอง (เช่น `my.yaml`, ไม่ต้อง commit) แล้วแก้ 2 บรรทัด
+```yaml
+data:
+  labels: /Users/<ชื่อ>/slipdata/labels_all.csv
+  images: /Users/<ชื่อ>/slipdata
+```
+ค่าอื่นใช้ตามเดิม: `input_size [448, 224]`, `epochs 30`, `batch_size 16`, `lr 0.0005`, `seeds [0, 1, 2]`, `max_fpr 0.03`, `resave_real_quality 92`
+
+**9.4 รันตามลำดับ (จากโฟลเดอร์ `ml/l5/`)**
+
+| ขั้น | คำสั่ง | ได้อะไร | เวลาโดยประมาณ* |
+|---|---|---|---|
+| baseline ELA | `python3 ela_baseline.py --config my.yaml` | threshold ELA จาก train + ผลบน val → `runs/ela_baseline.json` | < 1 นาที (~14 วิ) |
+| ablation | `python3 ablation.py --config my.yaml` | เทรน RGB/ELA × seed 0,1,2 → `runs/<input>_seed<seed>/` + ตารางสรุป mean ± sd | [__] นาที |
+| เทรนรอบเดียว | `python3 train.py --config my.yaml --input [ela/rgb] --seed 0` | `runs/<input>_seed0/best.pt` | [__] นาที |
+| export | `python3 export_onnx.py [__ ดู --help]` | ไฟล์ `.onnx` ([__] MB) → copy ไป `backend/app/vision/models/` | < 1 นาที |
+| test (ครั้งเดียว) | `python3 evaluate_test.py [__ ดู --help]` | ผลบน test · **รันครั้งเดียวหลังล็อก model** สคริปต์จะล็อกไม่ให้รันซ้ำ | [__] นาที |
+| เทสต์โค้ด | `python3 -m pytest tests -q` | 11 passed | < 1 นาที (~2.3 วิ) |
+
+\* วัดบน Apple M2 , RAM 8 GB, ไม่ใช้ GPU
+
+**9.5 ผลที่ควรได้ (val)**
+
+| | recall @ FPR ≤ 3% | AUC |
+|---|---|---|
+| ELA baseline | 0/34 | [__] |
+| CNN + RGB (mean ± sd) | [__] | [__] |
+| CNN + ELA (mean ± sd) | [__] | [__] |
+
+seed เดียวกัน + CPU → ได้ผลเดิม (ต่างเล็กน้อยได้ถ้าเครื่อง/เวอร์ชัน PyTorch ต่างกัน)
+
+**9.6 ใช้ model ที่เทรนเองในระบบ**
+- วางไฟล์ไว้ที่ `backend/app/vision/models/` (path ที่ `default_model()` อ่าน) หรือชี้ด้วย env `TAMPER_MODEL_PATH`
+- `docker compose up -d --build` · ถ้าโหลด model ไม่ได้ ระบบจะ log warning แล้วถอยไปใช้ ELA (ไม่ล่ม)
+
+**ห้าม commit:** รูปสลิป, `labels_all.csv`, `runs/`, config ที่มี path ของเครื่องตัวเอง
+
