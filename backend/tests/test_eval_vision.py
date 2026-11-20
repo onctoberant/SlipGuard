@@ -53,6 +53,28 @@ def test_bad_amount_reports_line(tmp_path):
         eval_vision.load_labels(tmp_path / "labels.csv")
 
 
+def test_find_image_in_subfolders(tmp_path):
+    """ชุดข้อมูลจริงใน drive: labels มีแค่ชื่อไฟล์ แต่รูปอยู่ใน Real/ Fake/ (หรือลึกกว่านั้น)"""
+    for p in ["top.jpg", "Real/a.jpg", "Fake/val/b.png", "Real/dup.jpg", "Fake/dup.jpg"]:
+        (tmp_path / p).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / p).write_bytes(b"x")
+    index = eval_vision.build_image_index(tmp_path)
+    assert eval_vision.find_image(tmp_path, "top.jpg", index) == (tmp_path / "top.jpg", "")
+    assert eval_vision.find_image(tmp_path, "a.jpg", index) == (tmp_path / "Real" / "a.jpg", "")
+    assert eval_vision.find_image(tmp_path, "b.png", index) == (tmp_path / "Fake" / "val" / "b.png", "")
+    assert eval_vision.find_image(tmp_path, "Real/dup.jpg", index) == (tmp_path / "Real" / "dup.jpg", "")
+    path, error = eval_vision.find_image(tmp_path, "dup.jpg", index)
+    assert path is None and "ซ้ำ" in error                 # ชื่อซ้ำ 2 โฟลเดอร์ → ไม่เดา
+    assert eval_vision.find_image(tmp_path, "gone.jpg", index) == (None, "ไม่พบไฟล์")
+
+
+def test_missing_image_is_reported_not_crash(tmp_path):
+    label = eval_vision.Label(file="gone.jpg", bank="KBANK", trans_ref="", amount=None, when=None,
+                              split="val", is_fake=False)
+    row = eval_vision.evaluate_one(label, tmp_path, eval_vision.build_image_index(tmp_path))
+    assert row.error == "ไม่พบไฟล์" and row.checks == {}
+
+
 # ------------------------------------------------------------ รันจริงบนชุดจำลอง
 
 
