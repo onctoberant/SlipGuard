@@ -203,7 +203,10 @@ def check_tamper(
     """
     img = load_image(image)
     if img is None:
-        return LayerResult(layer=LAYER, passed=True, risk=0, reason="ข้าม L5: เปิดรูปไม่ได้")
+        return LayerResult(layer=LAYER, passed=False, risk=0, reason="ข้าม L5: เปิดรูปไม่ได้")
+
+    if model is None:
+        model = default_model()
 
     score = ela_score(img)
 
@@ -215,7 +218,7 @@ def check_tamper(
         return LayerResult(layer=LAYER, passed=True, risk=0)
 
     if score is None:
-        return LayerResult(layer=LAYER, passed=True, risk=0, reason="ข้าม L5: รูปมีรายละเอียดน้อยเกินจะตรวจ")
+        return LayerResult(layer=LAYER, passed=False, risk=0, reason="ข้าม L5: รูปมีรายละเอียดน้อยเกินจะตรวจ")
     if score >= threshold:
         return LayerResult(layer=LAYER, passed=False, risk=_cap(MAX_RISK),
                            reason=f"พบบางส่วนของรูปบีบอัดต่างจากส่วนอื่น อาจถูกตัดต่อ (ELA {score:.1f}) "
