@@ -133,13 +133,14 @@ def merchant_text(result, slip_data, customer_id: str) -> str:
 
 
 def summary_text(session, shop_id: str, period: str) -> str:
-    """ข้อความยอดสรุป จากฟังก์ชันของแอ๊น (app/api/summary.py)
+    """ข้อความยอดสรุป จากฟังก์ชันของแอ๊น
 
-    TODO(แอ๊น): เช็กชื่อ/รูปแบบฟังก์ชันให้ตรงกับของแอ๊นตอนเข้า main
-    ถ้ายังไม่มีหรือเรียกไม่ได้ → ตอบว่ายังไม่พร้อม (ไม่ล่ม)
+    summarize() อยู่ใน app/api/store.py (อ่านตาราง slips) · summary_message() อยู่ใน app/api/summary.py (จัดข้อความ)
+    period = "day" / "month" / "year" · เรียกไม่ได้ → ตอบว่ายังไม่พร้อม (ไม่ล่ม)
     """
     try:
-        from app.api.summary import summarize, summary_message
+        from app.api.store import summarize
+        from app.api.summary import summary_message
         return summary_message(summarize(session, shop_id, period))
     except Exception:  # noqa: BLE001 — ส่วนนี้ห้ามทำให้ webhook ล่ม
         logger.exception("summary failed: shop=%s period=%s", shop_id, period)
