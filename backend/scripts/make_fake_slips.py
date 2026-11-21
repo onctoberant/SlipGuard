@@ -15,7 +15,10 @@
 ใช้ (ใน docker เพราะต้องมี tesseract):
     docker compose run --rm -v "<โฟลเดอร์ข้อมูลในเครื่อง>:/data" api \
         python scripts/make_fake_slips.py --labels /data/labels.csv \
-        --images /data/images --out /data/fakes
+        --images /data --out /data/FakeGen
+
+--images ใส่โฟลเดอร์บนสุดของชุดข้อมูลได้เลย script หารูปในโฟลเดอร์ย่อย (Real/, Fake/ ฯลฯ) ให้เอง
+บน Google Colab: mount drive แล้วใช้ path /content/drive/MyDrive/... แทน /data
 
 ได้ไฟล์:
 - <out>/<ชื่อเดิม>__<fake_type>.<นามสกุลเดิม>  รูปสลิปปลอม
@@ -77,6 +80,34 @@ def write_image(path: Path, image: np.ndarray, jpeg_quality: int) -> None:
     if not ok:
         raise OSError(f"บันทึกรูปไม่ได้: {path}")
     path.write_bytes(buf.tobytes())
+
+
+IMAGE_EXTS = {".jpg", ".jpeg", ".png"}
+
+
+def build_image_index(root: Path, skip: Path | None = None) -> dict[str, Path]:
+    """หารูปทุกไฟล์ใต้ root (รวมโฟลเดอร์ย่อย เช่น Real/, Fake/) → {ชื่อไฟล์: path}
+
+    labels_all.csv มีแค่ชื่อไฟล์ ส่วนรูปจริงกระจายอยู่หลายโฟลเดอร์ใน drive ของชิชา
+    ชื่อเดียวกันอยู่หลายที่ = error ไม่เดาว่าใบไหน (แบบเดียวกับ eval_vision ของบีม)
+    skip = โฟลเดอร์ output ของเราเอง (ไม่เอาสลิปปลอมที่เคยสร้างมาปน)
+    """
+    index: dict[str, Path] = {}
+    duplicates: dict[str, list[Path]] = {}
+    skip = skip.resolve() if skip else None
+    for path in sorted(root.rglob("*")):
+        if path.suffix.lower() not in IMAGE_EXTS or not path.is_file():
+            continue
+        if skip and skip in path.resolve().parents:
+            continue
+        if path.name in index:
+            duplicates.setdefault(path.name, [index[path.name]]).append(path)
+        else:
+            index[path.name] = path
+    if duplicates:
+        lines = [f"  {name}: {', '.join(str(p) for p in paths)}" for name, paths in duplicates.items()]
+        raise SystemExit("มีรูปชื่อซ้ำหลายโฟลเดอร์ ไม่รู้จะใช้ใบไหน:\n" + "\n".join(lines))
+    return index
 
 
 def has_content(patch: np.ndarray, min_std: float = 20.0) -> bool:
@@ -354,7 +385,8 @@ def make_splice(image, row, ctx, rng):
     if not donors:
         raise FakeSkip("ไม่มีสลิปใบอื่นใน split เดียวกันให้ตัดชิ้นส่วน")
     donor_row = rng.choice(donors)
-    donor = read_image(ctx["images"] / donor_row["file"])
+    donor_path = ctx["index"].get(donor_row["file"])
+    donor = read_image(donor_path) if donor_path else None
     if donor is None:
         raise FakeSkip(f"เปิดรูป donor ไม่ได้: {donor_row['file']}")
     # ปรับ donor ให้กว้างเท่ารูปเป้าหมาย ชิ้นส่วนจะได้ขนาดตัวหนังสือใกล้กัน
@@ -427,10 +459,16 @@ def fake_name(source_file: str, fake_type: str) -> str:
 def generate(real_rows, images: Path, out: Path, per_slip: int, seed: int,
              jpeg_quality: int, ocr_lang: str):
     out.mkdir(parents=True, exist_ok=True)
-    ctx = {"real_rows": real_rows, "images": images, "ocr_lang": ocr_lang}
+    image_index = build_image_index(images, skip=out)
+    # สลิปจริงที่หารูปไม่เจอ ไม่ใช้เป็นต้นฉบับ และไม่ใช้เป็น donor ของ splice
+    missing = [r["file"] for r in real_rows if r["file"] not in image_index]
+    for name in missing:
+        print(f"[ข้าม] หารูปไม่เจอ: {name}", file=sys.stderr)
+    real_rows = [r for r in real_rows if r["file"] in image_index]
+    ctx = {"real_rows": real_rows, "index": image_index, "ocr_lang": ocr_lang}
     labels, logs = [], []
     for index, row in enumerate(real_rows):
-        image = read_image(images / row["file"])
+        image = read_image(image_index[row["file"]])
         if image is None:
             print(f"[ข้าม] เปิดรูปไม่ได้: {row['file']}", file=sys.stderr)
             continue
@@ -467,7 +505,8 @@ def write_csv(path: Path, rows: list[dict], columns: list[str]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="สร้างสลิปปลอม 4 แบบจากสลิปจริง")
     parser.add_argument("--labels", type=Path, required=True, help="labels.csv ของชิชา")
-    parser.add_argument("--images", type=Path, required=True, help="โฟลเดอร์รูปสลิปจริง")
+    parser.add_argument("--images", type=Path, required=True,
+                        help="โฟลเดอร์ชุดข้อมูล (หารูปในโฟลเดอร์ย่อยให้เอง เช่น Real/)")
     parser.add_argument("--out", type=Path, required=True, help="โฟลเดอร์เก็บสลิปปลอม")
     parser.add_argument("--per-slip", type=int, default=2, help="กี่แบบต่อสลิป 1 ใบ")
     parser.add_argument("--seed", type=int, default=42)

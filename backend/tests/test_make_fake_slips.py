@@ -83,7 +83,7 @@ def test_splice_uses_donor_from_same_split_only(tmp_path):
     rows = [{"file": "a.png", "split": "train"},
             {"file": "b.png", "split": "train"},
             {"file": "c.png", "split": "val"}]
-    ctx = {"real_rows": rows, "images": tmp_path}
+    ctx = {"real_rows": rows, "index": mfs.build_image_index(tmp_path)}
     for seed in range(10):
         _, detail = mfs.make_splice(fake_slip(), rows[0], ctx, random.Random(seed))
         assert "b.png" in detail                # ได้แค่ใบ train อีกใบ ไม่เคยได้ c.png (val)
@@ -109,9 +109,11 @@ def test_fake_label_keeps_split_and_source():
 
 def test_main_end_to_end_without_tesseract(tmp_path):
     images = tmp_path / "images"
-    images.mkdir()
-    for name in ("s1.png", "s2.png", "s3.png", "s4.png"):
-        cv2.imwrite(str(images / name), fake_slip())
+    # รูปกระจายอยู่หลายโฟลเดอร์ย่อย แบบ drive ของชิชา (labels มีแค่ชื่อไฟล์)
+    for sub, name in (("Lock-train/Real", "s1.png"), ("Lock-train/Real", "s2.png"),
+                      ("split/Real", "s3.png"), ("split/Real", "s4.png")):
+        (images / sub).mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(images / sub / name), fake_slip())
     labels = tmp_path / "labels.csv"
     with labels.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=mfs.LABEL_COLUMNS)
@@ -123,7 +125,7 @@ def test_main_end_to_end_without_tesseract(tmp_path):
         w.writerow({"file": "hand.png", "bank": "KBANK", "trans_ref": "R", "amount": "1250.00",
                     "datetime": "2026-11-18 14:32", "split": "train", "is_fake": "1",
                     "fake_type": "template", "source_file": ""})
-    out = tmp_path / "fakes"
+    out = images / "FakeGen"          # output อยู่ใต้โฟลเดอร์ข้อมูลได้ ไม่ถูกนับเป็นรูปจริง
     # ocr-lang ภาษาที่ไม่มีจริง → edit_amount ข้าม แล้วไปทำแบบถัดไปแทน ยังได้ 2 แบบต่อใบ
     assert mfs.main(["--labels", str(labels), "--images", str(images), "--out", str(out),
                      "--ocr-lang", "nosuchlang"]) == 0
@@ -143,3 +145,15 @@ def test_edit_amount_rewrites_amount():
     assert (out != img).any()
     text, _ = mfs.find_qr(out)
     assert text == slip_payload()                          # QR ไม่ถูกแตะ
+
+
+def test_image_index_finds_subfolders_and_rejects_duplicates(tmp_path):
+    (tmp_path / "A" / "Real").mkdir(parents=True)
+    (tmp_path / "B" / "Real").mkdir(parents=True)
+    cv2.imwrite(str(tmp_path / "A" / "Real" / "x.JPG"), fake_slip())
+    cv2.imwrite(str(tmp_path / "B" / "Real" / "y.png"), fake_slip())
+    index = mfs.build_image_index(tmp_path)
+    assert set(index) == {"x.JPG", "y.png"}
+    cv2.imwrite(str(tmp_path / "B" / "Real" / "x.JPG"), fake_slip())
+    with pytest.raises(SystemExit):
+        mfs.build_image_index(tmp_path)
