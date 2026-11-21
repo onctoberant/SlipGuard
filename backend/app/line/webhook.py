@@ -133,14 +133,13 @@ def merchant_text(result, slip_data, customer_id: str) -> str:
 
 
 def summary_text(session, shop_id: str, period: str) -> str:
-    """ข้อความยอดสรุป จากฟังก์ชันของแอ๊น
+    """ข้อความยอดสรุป จากฟังก์ชันของแอ๊น (app/api/summary.py)
 
-    summarize() อยู่ใน app/api/store.py (อ่านตาราง slips) · summary_message() อยู่ใน app/api/summary.py (จัดข้อความ)
-    period = "day" / "month" / "year" · เรียกไม่ได้ → ตอบว่ายังไม่พร้อม (ไม่ล่ม)
+    TODO(แอ๊น): เช็กชื่อ/รูปแบบฟังก์ชันให้ตรงกับของแอ๊นตอนเข้า main
+    ถ้ายังไม่มีหรือเรียกไม่ได้ → ตอบว่ายังไม่พร้อม (ไม่ล่ม)
     """
     try:
-        from app.api.store import summarize
-        from app.api.summary import summary_message
+        from app.api.summary import summarize, summary_message
         return summary_message(summarize(session, shop_id, period))
     except Exception:  # noqa: BLE001 — ส่วนนี้ห้ามทำให้ webhook ล่ม
         logger.exception("summary failed: shop=%s period=%s", shop_id, period)
@@ -160,6 +159,9 @@ def handle_image(event: dict, destination: str) -> None:
         if shop is None:
             logger.warning("unknown shop: destination=%s", destination)
             return
+        # จด userId แม่ค้าไว้ตอนนี้ เพราะ verify_slip() commit แล้วปิด session ไป
+        # ถ้าไปอ่าน shop.merchant_user_id หลังออกจาก with จะได้ DetachedInstanceError
+        merchant_id = shop.merchant_user_id
         # LINE ส่ง event เดิมซ้ำได้ → เคยตรวจแล้วจบเลย (ไม่ดึงรูป ไม่ตรวจซ้ำ ไม่ตอบซ้ำ)
         if is_already_processed(session, message_id):
             logger.info("already processed: message_id=%s", message_id)
@@ -185,12 +187,12 @@ def handle_image(event: dict, destination: str) -> None:
         except Exception:  # noqa: BLE001 — ห้ามล่มเงียบ: ลูกค้าต้องได้คำตอบ และห้ามได้ ✅
             logger.exception("check slip failed: message_id=%s", message_id)
             reply_message(reply_token, SYSTEM_ERROR_TEXT)
-            push_message(shop.merchant_user_id, "🔔 มีสลิปที่ระบบตรวจไม่ได้ กรุณาตรวจเองค่ะ")
+            push_message(merchant_id, "🔔 มีสลิปที่ระบบตรวจไม่ได้ กรุณาตรวจเองค่ะ")
             return
 
     reply_message(reply_token, customer_text(result, slip_data))
     if verdict_of(result) != "passed":
-        push_message(shop.merchant_user_id, merchant_text(result, slip_data, user_id))
+        push_message(merchant_id, merchant_text(result, slip_data, user_id))
 
     # เวลาตั้งแต่เริ่มทำงานจนตอบลูกค้า (ไว้คำนวณ p50/p95 ใน A6: grep "slip_timing" ใน docker logs)
     elapsed_ms = (time.perf_counter() - started) * 1000

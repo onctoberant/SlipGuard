@@ -45,7 +45,7 @@ def fake(monkeypatch):
     calls = SimpleNamespace(replies=[], pushes=[], downloads=[], verify=[])
     state = SimpleNamespace(
         shop=SimpleNamespace(id="shop-1", merchant_user_id=MERCHANT),
-        processed=False, verdict="passed", reasons=[],
+        processed=False, verdict="passed", reasons=[], session_open=False,
         download_error=False, pipeline_error=None, verify_error=None,
     )
     monkeypatch.setattr(webhook, "settings", SimpleNamespace(
@@ -53,7 +53,11 @@ def fake(monkeypatch):
 
     @contextmanager
     def fake_open_session():
-        yield "SESSION"
+        state.session_open = True
+        try:
+            yield "SESSION"
+        finally:
+            state.session_open = False
 
     def fake_download(message_id, token):
         calls.downloads.append((message_id, token))
@@ -248,3 +252,25 @@ def test_summary_text_falls_back_when_not_ready(monkeypatch):
 
     monkeypatch.setattr(builtins, "__import__", no_summary)
     assert "ยังดูยอดไม่ได้" in webhook.summary_text("S", "shop-1", "day")
+
+
+class DbShop:
+    """ร้านแบบ SQLAlchemy: อ่านค่าหลัง session ปิดแล้วจะพัง (DetachedInstanceError)"""
+    def __init__(self, state):
+        self._state = state
+        self.id = "shop-1"
+
+    @property
+    def merchant_user_id(self):
+        if not self._state.session_open:
+            raise RuntimeError("DetachedInstanceError: session ปิดแล้ว")
+        return MERCHANT
+
+
+def test_merchant_push_after_session_closed(fake):
+    # บั๊กจริงที่เจอตอนทดสอบ LINE 21 พ.ย.: อ่าน shop.merchant_user_id หลังออกจาก with
+    fake.state.shop = DbShop(fake.state)
+    fake.state.verdict, fake.state.reasons = "suspicious", ["ยังยืนยันกับธนาคารไม่ได้"]
+    webhook.handle_image(image_event(), SHOP_DESTINATION)
+    assert fake.calls.replies[0][1].startswith("⚠️")
+    assert fake.calls.pushes and fake.calls.pushes[0][0] == MERCHANT
