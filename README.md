@@ -201,8 +201,8 @@ out_dir: /Users/<ชื่อ>/slipdata/runs     # อย่าใช้ /tmp (m
 |---|---|---|---|
 | เทสต์โค้ด | `python3 -m pytest tests -q` | 11 passed | ~2 วินาที |
 | baseline ELA | `python3 ela_baseline.py --config my.yaml` | threshold ELA จาก train + ผลบน val → `<out_dir>/ela_baseline.json` | ~14 วินาที |
-| ablation | `python3 ablation.py --config my.yaml` | เทรน RGB/ELA × seed 0,1,2 → `<out_dir>/<input>_seed<seed>/` (`best.pt`, `metrics.json`, `history.csv`) + ตารางสรุป mean ± sd + รอบที่แนะนำให้ export | (28.2 นาที) |
-| เทรนรอบเดียว | `python3 train.py --config my.yaml --input ela --seed 2` | `<out_dir>/ela_seed2/best.pt` | 28.2 นาที (เฉลี่ย ~29.6 นาที) |
+| ablation | `python3 ablation.py --config my.yaml` | เทรน RGB/ELA × seed 0,1,2 → `<out_dir>/<input>_seed<seed>/` (`best.pt`, `metrics.json`, `history.csv`) + ตารางสรุป mean ± sd + รอบที่แนะนำให้ export | ~3.0 ชม. (177 นาที) |
+| เทรนรอบเดียว | `python3 train.py --config my.yaml --input ela --seed 2` | `<out_dir>/ela_seed2/best.pt` | ~30 นาที |
 | export | `python3 export_onnx.py --run <out_dir>/ela_seed2 --out ../../backend/app/vision/models/l5_tamper.onnx` | ไฟล์ ONNX 6.09 MB + ฝัง threshold/ขนาดรูปใน metadata + เช็กว่าตรงกับ PyTorch | < 1 นาที |
 | test (ครั้งเดียว) | `python3 evaluate_test.py --config my.yaml --model ../../backend/app/vision/models/l5_tamper.onnx --final` | `test_report.md` + `test_errors.csv` · สร้างไฟล์ล็อก `TEST_DONE.json` รันซ้ำไม่ได้ (ต้องใส่ `--rerun-reason`) | ~10 วินาที |
 
@@ -228,3 +228,34 @@ seed เดียวกัน + CPU → ได้ผลเดิม (ต่า�
 - เช็กว่าใช้ model จริง: ดู log ของ api ต้องมี `L5: ใช้ model ...`
 
 **ห้าม commit:** รูปสลิป, `labels_all.csv`, `runs/` (ผลเทรน/test), config ที่มี path ของเครื่องตัวเอง
+
+## ใช้งานประจำวัน
+
+- เปิดระบบแบบเบื้องหลัง: `docker compose up -d` · ดู log: `docker compose logs -f api`
+- หยุด: `Ctrl+C` แล้ว `docker compose down` (ข้อมูลใน DB ยังอยู่ ถ้าอยากล้าง DB ใช้ `docker compose down -v`)
+- แก้โค้ดใน `backend/` หรือ `frontend/` แล้ว reload เองอัตโนมัติ ไม่ต้อง build ใหม่
+- ต้อง build ใหม่ (`docker compose up --build`) เมื่อแก้ `requirements.txt`, `Dockerfile` หรือ `package.json` (รวมถึงตอน pull ของคนอื่นที่แก้ไฟล์เหล่านี้ เช่น L5 เพิ่ม `onnxruntime`) · อาการ: `ModuleNotFoundError` ตอนรัน
+- ถ้าแก้ `package.json` แล้วยังหา package ไม่เจอ ใช้ `docker compose up --build -V`
+
+## รันไม่ขึ้น
+
+| อาการ | แก้ |
+|---|---|
+| `port is already allocated` / `5432` ชน | เครื่องมี Postgres อยู่แล้ว ใส่ `POSTGRES_PORT=5433` ใน `.env` (ทำนองเดียวกัน `API_PORT`, `FRONTEND_PORT`) |
+| `env_file ... must be a string` / `required` ไม่รู้จัก | Docker Compose เก่าเกิน อัปเดต Docker Desktop |
+| `Cannot connect to the Docker daemon` / `error during connect` | ยังไม่ได้เปิด Docker Desktop หรือยังไม่ขึ้น Engine running |
+| build เสร็จแล้วขึ้น `context canceled` / เปิดลิงก์ไม่ได้ | container สร้างแล้วแต่ยังไม่ start (เจอบ่อยครั้งแรก) รัน `docker compose up -d` แล้วเช็กด้วย `docker compose ps -a` |
+| แก้โค้ดแล้วไม่ reload | ดู log ว่ามี error ไหม ถ้าไม่มี ลอง `docker compose restart api` |
+| หน้าเว็บขึ้น "ยังเชื่อมต่อ API ไม่ได้" | เปิด http://localhost:8000/healthz ดูว่า API ขึ้นไหม แล้วดู `docker compose logs api` |
+| clone แล้วขึ้น `Repository not found` | repo เป็น private Git ไม่รู้ว่าเป็นบัญชีไหน → `git clone https://<username>@github.com/realwee/ProjectCP463.git` หรือลบ `git:https://github.com` ใน Windows Credential Manager แล้วลองใหม่ |
+| `OCR ใช้งานไม่ได้` ตอนรัน eval | รันนอก docker แต่เครื่องไม่มี Tesseract ภาษาไทย → รันผ่าน `docker compose run` ตามข้อ 8 |
+
+## รันเทสต์ backend นอก docker (ไม่บังคับ)
+
+```bash
+cd backend
+pip install -r requirements.txt
+pytest
+```
+
+วิธีแบ่งงานและ push ดูที่ `CONTRIBUTING.md`
