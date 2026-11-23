@@ -91,7 +91,7 @@ cp .env.example .env        # Windows (cmd): copy .env.example .env
 
 | ตัวแปร | ได้จากไหน |
 |---|---|
-| `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN` | ⏳ แพรวเขียน: LINE Developers Console → channel ทดสอบ |
+| `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN` | [LINE Developers Console](https://developers.line.biz/console/) → Provider ของทีม → channel **Messaging API** ทดสอบ · แท็บ **Basic settings** → `Channel secret` · แท็บ **Messaging API** → `Channel access token (long-lived)` กด Issue · **ไม่ใส่ secret = webhook ตอบ 400 ทุกครั้ง** (fail closed) · ขั้นตอนเต็มดูข้อ 7 |
 | `SLIP_API_URL`, `SLIP_API_KEY` | API ตรวจสลิป (L6): `SLIP_API_URL=https://api.easyslip.com/v2/verify/bank`, `SLIP_API_KEY=<key>` · **ไม่ใส่ = ระบบไม่ให้ ✅ เลย (สูงสุด ⚠️)** |
 | `SHOP_ID`, `SHOP_NAME` | ร้านทดสอบ (`SHOP_ID=shop-1`) |
 | `SHOP_LINE_DESTINATION` | bot user ID ของ OA (ขึ้นต้น `U` ยาว 33 ตัว) ใช้หาร้านจาก webhook |
@@ -123,7 +123,33 @@ docker compose run --rm api python -m app.verify.seed_shop
 
 ## 7. เชื่อม LINE OA ทดสอบ
 
-> ⏳ **แพรวเขียน:** เปิด URL สาธารณะให้ webhook (เช่น ngrok / cloudflared) → ตั้ง Webhook URL เป็น `https://<url>/webhooks/line` → กด Verify → เพิ่มเพื่อน OA ทดสอบ → ส่งรูปสลิป → ต้องได้การ์ด ✅ / ⚠️ / ❌ กลับมา
+LINE ต้องส่ง webhook มาที่เครื่องเราได้ → ใช้ **cloudflared quick tunnel** (ฟรี ไม่ต้องสมัคร · เหตุผลอยู่ `docs/design/line.md` ข้อ 2) · ทำครบข้อ 6 ก่อน และ `docker compose up -d` ให้ api ทำงานอยู่
+
+1. **ใส่ key LINE ใน `.env`** (`LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN` ตามตารางข้อ 6) แล้ว `docker compose up -d --force-recreate api`
+2. **หา bot user ID ของ OA** (ใส่ `SHOP_LINE_DESTINATION`) — ใช้ token จากข้อ 1:
+   ```bash
+   curl -H "Authorization: Bearer <LINE_CHANNEL_ACCESS_TOKEN>" https://api.line.me/v2/bot/info
+   ```
+   เอาค่า `"userId"` (ขึ้นต้น `U`) ใส่ `.env` · ส่วน `SHOP_MERCHANT_USER_ID` = userId ของบัญชี LINE แม่ค้า (ถ้าแม่ค้าคือคนสร้าง channel ดูได้ที่ Basic settings → `Your user ID`)
+3. ใส่ร้านลงฐานข้อมูลใหม่หลังแก้ `.env`: `docker compose up -d --force-recreate api` แล้ว `docker compose run --rm api python -m app.verify.seed_shop`
+4. **เปิด tunnel** (หน้าต่างใหม่ · [ติดตั้ง cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) ก่อน · Windows: `winget install --id Cloudflare.cloudflared`):
+   ```bash
+   cloudflared tunnel --url http://localhost:8000
+   ```
+   จด URL ที่ขึ้น `https://<สุ่ม>.trycloudflare.com` · **ห้ามปิดหน้าต่างนี้** (ปิด = LINE ส่งไม่ถึง)
+5. **ตั้ง Webhook** ที่แท็บ Messaging API → Webhook URL = `https://<สุ่ม>.trycloudflare.com/webhooks/line` (**ต้องต่อท้าย `/webhooks/line`**) → Update → **Verify** ต้องขึ้น Success → เปิด **Use webhook**
+6. LINE OA Manager → ตั้งค่าการตอบกลับ → **ปิดข้อความตอบกลับอัตโนมัติ** (ไม่งั้น OA ตอบข้อความสำเร็จรูปซ้อนกับของระบบ)
+7. (แม่ค้า) ตั้งเมนู "ยอดวันนี้ / เดือนนี้ / ปีนี้" ให้แม่ค้าเห็นคนเดียว: `docker compose run --rm api python scripts/setup_merchant_menu.py`
+8. **ทดสอบ:** สแกน QR เพิ่มเพื่อน OA (แท็บ Messaging API) → ส่งรูปสลิป → ต้องได้ข้อความ ✅ / ⚠️ / ❌ พร้อมเหตุผลภายในไม่กี่วินาที · ถ้า ⚠️/❌ แม่ค้าได้แจ้งเตือน · แม่ค้ากดเมนู "ยอดวันนี้" ต้องได้ยอด · ดู log: `docker compose logs -f api`
+
+| อาการ | สาเหตุ / แก้ |
+|---|---|
+| Verify ได้ **404** | ลืมต่อท้าย `/webhooks/line` |
+| Verify ได้ **400** | `LINE_CHANNEL_SECRET` ผิดหรือไม่ได้ใส่ → แก้ `.env` แล้ว `--force-recreate api` |
+| ส่งรูปแล้วเงียบ log ขึ้น `unknown shop: destination=U...` | `SHOP_LINE_DESTINATION` ไม่ตรง → ใส่ค่าที่ log บอก แล้วทำข้อ 3 ใหม่ |
+| ส่งรูปแล้วเงียบ log ไม่ขึ้นอะไรเลย | tunnel ปิด/URL เปลี่ยน (เปิด cloudflared ใหม่ได้ URL ใหม่ทุกครั้ง → ตั้ง Webhook ข้อ 5 ใหม่) |
+| สลิปจริงได้ ⚠️ "ยังยืนยันกับธนาคารไม่ได้" ทุกใบ | ไม่ได้ใส่ `SLIP_API_KEY` → ถูกต้องตามกฎ "ไม่มีธนาคารยืนยัน ห้าม ✅" |
+| ใบแรกช้า ~5–6 วินาที | cold start (โหลด model/tesseract ครั้งแรก) · ส่งสลิปอุ่นเครื่อง 1 ใบก่อน demo |
 
 ## 8. วัดผล L1 เช็กรูป / L2 QR / L3 OCR
 
