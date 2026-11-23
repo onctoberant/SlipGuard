@@ -277,6 +277,13 @@ export default async function Home({
                 <span className="muted">ยอดรับ (สลิปที่ผ่าน)</span>
                 <strong className="amount">฿{baht(s.total_amount)}</strong>
                 <span className="muted">จาก {s.slip_count.toLocaleString("th-TH")} สลิป</span>
+                {/* ยอด 0 แต่มีสลิปรอตรวจ = ยังไม่มีใบไหนผ่าน ✅ (เช่น ไม่มี key EasySlip → ระบบห้าม ✅ ทุกใบ)
+                    เจอตอนทดสอบ LINE 21 พ.ย.: ยอด ฿0.00 ถูกต้อง แต่คนดูเข้าใจว่าหน้าเว็บพัง → บอกเหตุผลไว้ตรงนี้ */}
+                {s.slip_count === 0 && s.status_counts.suspicious + s.status_counts.failed > 0 && (
+                  <span className="hint">
+                    ยังไม่มีสลิปที่ธนาคารยืนยัน ✅ · ⚠️ {s.status_counts.suspicious.toLocaleString("th-TH")} ใบรอร้านตรวจ
+                  </span>
+                )}
               </div>
               {(Object.keys(VERDICT) as Verdict[]).map((v) => (
                 <div key={v} className={`card count ${VERDICT[v].tone}`}>
