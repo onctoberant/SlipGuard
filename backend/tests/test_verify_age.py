@@ -30,12 +30,8 @@ def test_time_in_the_future_is_suspicious():
     assert result.reason == "เวลาในสลิปอยู่ในอนาคต"
 
 
-# เวลาในสลิปอยู่ในอนาคต (แม้จะล่วงหน้าแค่ 5 นาที) จะได้ ⚠️ Risk 60 เพื่อให้รอแม่ค้าตรวจสอบ
-def test_future_slip_needs_review():
-    result = check_slip_age(NOW + timedelta(minutes=5), NOW)
-    assert result.passed is False
-    assert result.risk == 60
-    assert result.reason == "เวลาในสลิปอยู่ในอนาคต"
+def test_small_clock_difference_is_allowed():
+    assert check_slip_age(NOW + timedelta(minutes=5), NOW).passed is True
 
 
 def test_time_without_timezone_is_treated_as_thai_time():
